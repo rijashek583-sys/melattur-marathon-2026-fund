@@ -37,6 +37,7 @@ Allowed action types:
 8. verify_wandoor_runner: { "type": "verify_wandoor_runner", "name": "partial name", "verified": boolean (optional), "imported": boolean (optional), "race": string (optional), "jersey": string (optional) }
 9. set_wandoor_paid: { "type": "set_wandoor_paid", "paid": boolean }
 10. set_platform_paid: { "type": "set_platform_paid", "paid": boolean }
+11. export_excel: { "type": "export_excel" } (use when the user asks for an updated Excel / CSV download!)
 `;
 
 async function callGemini(model, apiKey, contents) {

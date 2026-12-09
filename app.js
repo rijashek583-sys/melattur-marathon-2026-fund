@@ -1096,7 +1096,78 @@
     };
   }
 
-  // Backup Export / Import / Reset
+  // Backup Export / Excel Export / Import / Reset
+  function csvCell(val) {
+    const s = String(val ?? "");
+    if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    return s;
+  }
+
+  function downloadUpdatedExcel() {
+    const m = computeMetrics();
+    const rows = [
+      ["MELATTUR MARATHON 2026 | GROUP FUND", "", "", "", "", "", "", "", ""],
+      ["", "", "", "", "", "", "", "", ""],
+      ["Entry fee", state.meta.entryFee || 300, "Platform fee", state.meta.platformFee || 28.32, "", "", "", "", ""],
+      ["", "", "", "", "", "", "", "", ""],
+      ["Team", "Runners", "Free", "Expected fund", "Received fund", "Shortfall", "Platform payable", "Net fund", "Status"],
+    ];
+
+    state.teams.forEach((t) => {
+      const shortfall = +(t.expected - t.received).toFixed(2);
+      const net = +(t.received - t.platformPayable).toFixed(2);
+      rows.push([
+        t.name,
+        t.runners,
+        t.free,
+        +Number(t.expected).toFixed(2),
+        +Number(t.received).toFixed(2),
+        shortfall,
+        +Number(t.platformPayable).toFixed(2),
+        net,
+        t.status,
+      ]);
+    });
+
+    rows.push([
+      "TOTAL",
+      m.totalRunners,
+      m.totalFree,
+      +m.totalExpected.toFixed(2),
+      +m.teamsReceived.toFixed(2),
+      +m.totalShortfall.toFixed(2),
+      +m.totalPlatformPayable.toFixed(2),
+      +m.totalNetFund.toFixed(2),
+      "",
+    ]);
+
+    rows.push(["ACCOUNT SETTLEMENT", "", "", "", "", "", "", "", ""]);
+    rows.push(["Total received", "", "", +m.totalReceived.toFixed(2), "", "", "", "", ""]);
+    state.expenses.forEach((e) => {
+      rows.push([e.title, "", "", +Number(e.amount).toFixed(2), "", "", "", "", e.category || ""]);
+    });
+    rows.push(["Current cash balance", "", "", +m.currentCashBalance.toFixed(2), "", "", "", "", ""]);
+    rows.push(["Platform fee payable", "", "", +m.platformDue.toFixed(2), "", "", "", "", state.meta.platformFeePaid ? "Paid" : "Unpaid"]);
+    rows.push(["Final balance", "", "", +m.finalBalance.toFixed(2), "", "", "", "", ""]);
+    rows.push(["Alanallur pending", "", "", +m.alanallurPending.toFixed(2), "", "", "", "", ""]);
+    rows.push(["Balance after Alanallur payment", "", "", +m.balanceAfterAlanallur.toFixed(2), "", "", "", "", ""]);
+    if (m.wandoorProjAdd > 0) {
+      rows.push(["Projected with Wandoor (32 x 300)", "", "", +m.projectedBalance.toFixed(2), "", "", "", "", ""]);
+    }
+
+    const csv = "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Melattur_Marathon_2026_Updated_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Updated Excel (CSV) downloaded!");
+  }
+
+  document.getElementById("btnExcel").addEventListener("click", downloadUpdatedExcel);
+
   document.getElementById("btnExport").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -1444,6 +1515,9 @@
         applied += 1;
       } else if (act.type === "set_platform_paid") {
         state.meta.platformFeePaid = Boolean(act.paid);
+        applied += 1;
+      } else if (act.type === "export_excel") {
+        downloadUpdatedExcel();
         applied += 1;
       }
     });
