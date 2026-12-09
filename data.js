@@ -198,6 +198,8 @@ const INITIAL_DATA = {
 
   customActions: [],
 
+  addedRunners: [],
+
   corrections: [
     {
       id: "corr-1",

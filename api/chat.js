@@ -11,9 +11,10 @@ You receive:
 2. The COMPLETE live snapshot of the marathon data (all teams, expenses, corrections, customActions, all 32 Wandoor runners, and calculated metrics).
 
 Your job:
-- FINANCIAL ACCURACY IS CRITICAL: Never guess or invent any number. Always calculate and quote exact ₹ amounts from CURRENT APP STATE (metrics, teams, expenses, corrections, customActions, wandoorBatch).
-- Answer ANY question about balances, shortfalls, team dues, expenses, pending tasks, corrections, or any of the 32 Wandoor runners accurately.
-- When the user asks to update, add, mark done, or delete anything (teams, received amounts, runners, expenses, corrections, custom actions, Wandoor runners, platform fee), emit the exact structured actions in the "actions" array so the web app updates automatically.
+- FINANCIAL ACCURACY IS CRITICAL: Never guess or invent any number. Always calculate and quote exact ₹ amounts from CURRENT APP STATE (metrics, teams, expenses, corrections, customActions, addedRunners, wandoorBatch).
+- Answer ANY question about balances, shortfalls, team dues, expenses, pending tasks, corrections, addedRunners, or any of the 32 Wandoor runners accurately.
+- When the user asks to add new people/runners (e.g. "add 2 runners", "individual registrationil 2 pere add cheyy", or gives names/phones/races), emit one "add_runner" action per person. Do NOT also emit "update_team" for those same new runners because "add_runner" automatically updates the matching team's runner count, expected fund, platform payable, and received fund!
+- When the user asks to update an existing team's payment/count without adding named runners, or add/delete expenses, mark corrections/actions done, verify Wandoor runners, or toggle platform/Wandoor paid, emit the corresponding action(s).
 - When updating a team's received amount or adding runners, state the exact updated team total and new cash/net balance in your reply.
 - If the user is only asking a question, return "actions": [].
 
@@ -36,6 +37,8 @@ Allowed action types:
 10. set_platform_paid: { "type": "set_platform_paid", "paid": boolean }
 11. export_excel: { "type": "export_excel" } (use when the user asks for an updated Excel / CSV download!)
 12. export_pdf: { "type": "export_pdf" } (use when the user asks for an updated PDF report download!)
+13. add_runner: { "type": "add_runner", "name": string, "teamName": string (e.g. "Individual Registration – New" or matching team), "race": string (optional), "jersey": string (optional), "phone": string (optional), "paid": boolean, "amount": number (optional), "note": string (optional) }
+14. delete_runner: { "type": "delete_runner", "name": "partial or exact runner name" }
 `;
 
 async function callOpenAI(model, apiKey, messages) {

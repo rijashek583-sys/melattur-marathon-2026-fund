@@ -1,5 +1,6 @@
 (function () {
   const STORAGE_KEY = "melattur_marathon_2026_v2";
+  const CHAT_STORAGE_KEY = "mm26_chat_history_v1";
 
   let state = loadState();
   let activeTab = "fund";
@@ -8,6 +9,7 @@
   const badgeFund = document.getElementById("badgeFund");
   const badgeActions = document.getElementById("badgeActions");
   const mBadgeActions = document.getElementById("mBadgeActions");
+  const syncStatus = document.getElementById("syncStatus");
 
   // Section 1: Fund
   const fundKpiGrid = document.getElementById("fundKpiGrid");
@@ -26,6 +28,8 @@
   // Section 2: Actions
   const actionsSummaryStrip = document.getElementById("actionsSummaryStrip");
   const teamFollowupsList = document.getElementById("teamFollowupsList");
+  const addedRunnersList = document.getElementById("addedRunnersList");
+  const btnAddRunner = document.getElementById("btnAddRunner");
   const customActionsList = document.getElementById("customActionsList");
   const btnAddCustomAction = document.getElementById("btnAddCustomAction");
   const correctionsProgress = document.getElementById("correctionsProgress");
@@ -62,6 +66,7 @@
         return cloneInitial();
       }
       if (!Array.isArray(parsed.customActions)) parsed.customActions = [];
+      if (!Array.isArray(parsed.addedRunners)) parsed.addedRunners = [];
       parsed.teams.forEach((t) => {
         if (t.entryPerPerson === undefined) t.entryPerPerson = 300;
         if (t.platformPerPerson === undefined) t.platformPerPerson = 28.32;
@@ -82,6 +87,9 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       showToast("Storage full — please export backup.");
+    }
+    if (typeof scheduleCloudSync === "function") {
+      scheduleCloudSync();
     }
   }
 
@@ -426,6 +434,24 @@
         .join("");
     }
 
+    if (state.addedRunners.length === 0) {
+      addedRunnersList.innerHTML = `<div class="muted">No new runners added yet. Ask AI Chat or click "+ Add Runner" to add people.</div>`;
+    } else {
+      addedRunnersList.innerHTML = state.addedRunners
+        .map(
+          (r) => `
+        <div class="action-item" style="cursor:default;">
+          <div>
+            <div class="action-item-title">${esc(r.name)} <span class="pill ${r.paid ? "pill-emerald" : "pill-amber"}">${r.paid ? "Paid" : "Pending"} ₹${fmtCompact(r.amount)}</span></div>
+            <div class="action-item-sub">${esc(r.teamName)}${r.race ? ` • ${esc(r.race)}` : ""}${r.jersey ? ` • Jersey: ${esc(r.jersey)}` : ""}${r.phone ? ` • ${esc(r.phone)}` : ""}${r.note ? ` • ${esc(r.note)}` : ""}</div>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" data-del-runner="${r.id}" title="Remove runner">✕</button>
+        </div>
+      `
+        )
+        .join("");
+    }
+
     if (state.customActions.length === 0) {
       customActionsList.innerHTML = `<div class="muted">No custom tasks added yet. Click "+ Add Action" above to add any pending task.</div>`;
     } else {
@@ -753,6 +779,32 @@
     const editRunnerBtn = e.target.closest("[data-edit-runner]");
     if (editRunnerBtn) {
       openEditRunnerModal(editRunnerBtn.dataset.editRunner);
+      return;
+    }
+
+    const delAddedRunnerBtn = e.target.closest("[data-del-runner]");
+    if (delAddedRunnerBtn) {
+      const idx = state.addedRunners.findIndex((r) => r.id === delAddedRunnerBtn.dataset.delRunner);
+      if (idx !== -1) {
+        const rem = state.addedRunners[idx];
+        state.addedRunners.splice(idx, 1);
+        const team = state.teams.find((t) => t.name === rem.teamName);
+        if (team && team.runners > 0) {
+          team.runners = Math.max(0, team.runners - 1);
+          const entry = team.entryPerPerson ?? 300;
+          const plat = team.platformPerPerson ?? 28.32;
+          const paidRunners = Math.max(0, team.runners - team.free);
+          team.expected = +(paidRunners * (entry + plat)).toFixed(2);
+          team.platformPayable = +(team.runners * plat).toFixed(2);
+          if (rem.paid) {
+            team.received = Math.max(0, +(team.received - (Number(rem.amount) || (entry + plat))).toFixed(2));
+          }
+          team.status = team.expected - team.received <= 0.5 ? "Received" : team.received > 0 ? "Verify shortfall" : "Pending";
+        }
+        saveState();
+        renderAll();
+        showToast(`Removed ${rem.name}`);
+      }
     }
   });
 
@@ -762,6 +814,7 @@
 
   btnAddExpense.addEventListener("click", () => openExpenseModal(null));
   btnAddCustomAction.addEventListener("click", openAddCustomActionModal);
+  btnAddRunner.addEventListener("click", openAddRunnerModal);
 
   // Modals
   function closeModal() {
@@ -1024,6 +1077,105 @@
       closeModal();
       renderAll();
       showToast(isNew ? "Expense added" : "Expense updated");
+    };
+  }
+
+  function addRunnerRecord(payload) {
+    const q = String(payload.teamName || "Individual Registration").toLowerCase();
+    let team = state.teams.find((t) => t.name.toLowerCase().includes(q));
+    if (!team) {
+      team = state.teams.find((t) => t.id === "team-12") || state.teams[state.teams.length - 1];
+    }
+    const entry = team ? (team.entryPerPerson ?? 300) : 300;
+    const plat = team ? (team.platformPerPerson ?? 28.32) : 28.32;
+    const perPerson = entry + plat;
+    const amt = payload.amount !== undefined && !isNaN(Number(payload.amount)) ? Number(payload.amount) : perPerson;
+    const paid = Boolean(payload.paid);
+
+    state.addedRunners.push({
+      id: "run-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+      name: String(payload.name || "New Runner").trim(),
+      teamName: team ? team.name : String(payload.teamName || "Individual Registration – New"),
+      race: String(payload.race || "").trim(),
+      jersey: String(payload.jersey || "").trim(),
+      phone: String(payload.phone || "").trim(),
+      paid,
+      amount: +amt.toFixed(2),
+      note: String(payload.note || "").trim(),
+      createdAt: new Date().toISOString(),
+    });
+
+    if (team) {
+      team.runners = (Number(team.runners) || 0) + 1;
+      const paidRunners = Math.max(0, team.runners - (Number(team.free) || 0));
+      team.expected = +(paidRunners * perPerson).toFixed(2);
+      team.platformPayable = +(team.runners * plat).toFixed(2);
+      if (paid) {
+        team.received = +(Number(team.received || 0) + amt).toFixed(2);
+      }
+      team.status = team.expected - team.received <= 0.5 ? "Received" : team.received > 0 ? "Verify shortfall" : "Pending";
+    }
+  }
+
+  function openAddRunnerModal() {
+    modalTitle.textContent = "Add New Runner / പുതിയ റണ്ണർ";
+    modalForm.innerHTML = `
+      <div class="field">
+        <label>Runner Name / പേര്</label>
+        <input class="input" type="text" id="nrName" placeholder="e.g., Rahul K" required />
+      </div>
+      <div class="field">
+        <label>Team</label>
+        <select class="select" id="nrTeam">
+          ${state.teams.map((t) => `<option value="${esc(t.name)}" ${t.id === "team-12" ? "selected" : ""}>${esc(t.name)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="field-grid-2">
+        <div class="field">
+          <label>Race</label>
+          <input class="input" type="text" id="nrRace" placeholder="e.g., 10 Km" />
+        </div>
+        <div class="field">
+          <label>Jersey Size</label>
+          <input class="input" type="text" id="nrJersey" placeholder="e.g., L (40)" />
+        </div>
+      </div>
+      <div class="field-grid-2">
+        <div class="field">
+          <label>Phone</label>
+          <input class="input" type="text" id="nrPhone" placeholder="Mobile number" />
+        </div>
+        <div class="field">
+          <label>Amount (₹)</label>
+          <input class="input" type="number" step="0.01" id="nrAmount" value="328.32" required />
+        </div>
+      </div>
+      <label class="toggle-chip" style="justify-content:center;">
+        <input type="checkbox" id="nrPaid" checked />
+        <span>Payment Received / പണം ലഭിച്ചു</span>
+      </label>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="mCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Runner</button>
+      </div>
+    `;
+    modalBackdrop.hidden = false;
+    document.getElementById("mCancel").onclick = closeModal;
+    modalForm.onsubmit = (e) => {
+      e.preventDefault();
+      addRunnerRecord({
+        name: document.getElementById("nrName").value.trim(),
+        teamName: document.getElementById("nrTeam").value,
+        race: document.getElementById("nrRace").value.trim(),
+        jersey: document.getElementById("nrJersey").value.trim(),
+        phone: document.getElementById("nrPhone").value.trim(),
+        amount: parseFloat(document.getElementById("nrAmount").value) || 328.32,
+        paid: document.getElementById("nrPaid").checked,
+      });
+      saveState();
+      closeModal();
+      renderAll();
+      showToast("Runner added & team fund updated!");
     };
   }
 
@@ -1400,14 +1552,119 @@
   const aiSendBtn = document.getElementById("aiSendBtn");
   const aiMessages = document.getElementById("aiMessages");
   const aiChips = document.getElementById("aiChips");
+  const aiClearBtn = document.getElementById("aiClearBtn");
 
   let activePin = sessionStorage.getItem(PIN_SESSION_KEY) || "";
-  let chatHistory = [];
+  let chatHistory = loadChatHistory();
   let undoSnapshot = null;
+  let cloudSyncTimer = null;
+
+  function loadChatHistory() {
+    try {
+      const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveChatHistory() {
+    try {
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatHistory.slice(-40)));
+    } catch {
+      // ignore
+    }
+    scheduleCloudSync();
+  }
+
+  function setSyncBadge(text, cls) {
+    if (!syncStatus) return;
+    syncStatus.textContent = text;
+    syncStatus.className = `pill ${cls}`;
+  }
+
+  async function syncToCloudNow() {
+    if (!activePin || location.protocol === "file:") return;
+    try {
+      setSyncBadge("☁ Syncing...", "pill-amber");
+      const res = await fetch("/api/state", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-app-pin": activePin,
+        },
+        body: JSON.stringify({ state, chatHistory: chatHistory.slice(-40) }),
+      });
+      const data = await res.json();
+      if (res.ok && data.cloudEnabled) {
+        setSyncBadge("☁ Cloud Saved", "pill-emerald");
+      } else {
+        setSyncBadge("☁ Local Only", "pill-blue");
+      }
+    } catch {
+      setSyncBadge("☁ Offline", "pill-amber");
+    }
+  }
+
+  function scheduleCloudSync() {
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = setTimeout(syncToCloudNow, 500);
+  }
+
+  async function loadFromCloud() {
+    if (!activePin || location.protocol === "file:") return;
+    try {
+      const res = await fetch("/api/state", {
+        headers: { "x-app-pin": activePin },
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (!json.cloudEnabled) {
+        setSyncBadge("☁ Local Only", "pill-blue");
+        return;
+      }
+      setSyncBadge("☁ Cloud Synced", "pill-emerald");
+      if (json.data && json.data.state && Array.isArray(json.data.state.teams)) {
+        state = json.data.state;
+        if (!Array.isArray(state.customActions)) state.customActions = [];
+        if (!Array.isArray(state.addedRunners)) state.addedRunners = [];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        renderAll();
+      }
+      if (json.data && Array.isArray(json.data.chatHistory) && json.data.chatHistory.length > 0) {
+        chatHistory = json.data.chatHistory;
+        localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatHistory));
+        renderChatHistory();
+      }
+    } catch {
+      // keep local
+    }
+  }
+
+  function renderChatHistory() {
+    const welcomeHtml = `
+      <div class="ai-msg assistant">
+        <div class="ai-bubble">
+          ഹലോ! ഞാൻ <strong>Melattur Marathon 2026 ChatGPT Assistant</strong> ആണ്.<br />
+          നിങ്ങൾക്ക് ChatGPT പോലെ ഇവിടെ ടൈപ്പ് ചെയ്താൽ ഫണ്ട്, റണ്ണേഴ്‌സ്, ചെലവുകൾ, തിരുത്തലുകൾ എന്നിവ <strong>automatic ആയി അപ്ഡേറ്റ് &amp; സേവ്</strong> ആകും:<br />
+          • <em>"Individual registration-ൽ 2 പേരെ ആഡ് ചെയ്യ്: Rahul (10KM, L), Ameen (5KM, M), paid ആണ്"</em><br />
+          • <em>"Alanallur full paid akk"</em><br />
+          • <em>"Waterinu 450 expense add cheyy"</em><br />
+          • <em>"Ippo ethra cash balance und?"</em>
+        </div>
+      </div>
+    `;
+    aiMessages.innerHTML = welcomeHtml;
+    chatHistory.forEach((m) => {
+      appendChatMessage(m.role, m.text, m.appliedCount || 0, true);
+    });
+  }
 
   function initPinLock() {
     if (activePin) {
       pinOverlay.hidden = true;
+      loadFromCloud();
     } else {
       pinOverlay.hidden = false;
     }
@@ -1448,6 +1705,7 @@
       sessionStorage.setItem(PIN_SESSION_KEY, entered);
       pinOverlay.hidden = true;
       pinInput.value = "";
+      loadFromCloud();
       if (data.usingDefaultPin) {
         showToast("Unlocked (Set APP_PIN in Vercel for custom PIN)");
       }
@@ -1484,6 +1742,16 @@
     if (e.target === aiBackdrop) aiBackdrop.hidden = true;
   });
 
+  if (aiClearBtn) {
+    aiClearBtn.addEventListener("click", () => {
+      if (!confirm("Clear AI chat history?")) return;
+      chatHistory = [];
+      saveChatHistory();
+      renderChatHistory();
+      showToast("Chat history cleared");
+    });
+  }
+
   aiChips.addEventListener("click", (e) => {
     const chip = e.target.closest("[data-prompt]");
     if (!chip) return;
@@ -1519,6 +1787,7 @@
         status: c.status,
       })),
       customActions: state.customActions,
+      addedRunners: state.addedRunners,
       wandoorBatch: {
         count: state.wandoorBatch.runners.length,
         amount: state.wandoorBatch.runners.length * state.wandoorBatch.feePerRunner,
@@ -1701,6 +1970,30 @@
       } else if (act.type === "export_pdf") {
         downloadUpdatedPdf();
         applied += 1;
+      } else if (act.type === "add_runner") {
+        addRunnerRecord(act);
+        applied += 1;
+      } else if (act.type === "delete_runner") {
+        const q = String(act.name || "").toLowerCase();
+        const idx = state.addedRunners.findIndex((r) => r.name.toLowerCase().includes(q));
+        if (idx !== -1) {
+          const rem = state.addedRunners[idx];
+          state.addedRunners.splice(idx, 1);
+          const team = state.teams.find((t) => t.name === rem.teamName);
+          if (team && team.runners > 0) {
+            team.runners = Math.max(0, team.runners - 1);
+            const entry = team.entryPerPerson ?? 300;
+            const plat = team.platformPerPerson ?? 28.32;
+            const paidRunners = Math.max(0, team.runners - team.free);
+            team.expected = +(paidRunners * (entry + plat)).toFixed(2);
+            team.platformPayable = +(team.runners * plat).toFixed(2);
+            if (rem.paid) {
+              team.received = Math.max(0, +(team.received - (Number(rem.amount) || (entry + plat))).toFixed(2));
+            }
+            team.status = team.expected - team.received <= 0.5 ? "Received" : team.received > 0 ? "Verify shortfall" : "Pending";
+          }
+          applied += 1;
+        }
       }
     });
 
@@ -1711,7 +2004,7 @@
     return applied;
   }
 
-  function appendChatMessage(role, text, appliedCount = 0) {
+  function appendChatMessage(role, text, appliedCount = 0, skipSave = false) {
     const wrap = document.createElement("div");
     wrap.className = `ai-msg ${role}`;
     const bubble = document.createElement("div");
@@ -1727,21 +2020,23 @@
       appliedSpan.textContent = `✓ Applied ${appliedCount} update${appliedCount > 1 ? "s" : ""}`;
       bar.appendChild(appliedSpan);
 
-      const undoBtn = document.createElement("button");
-      undoBtn.type = "button";
-      undoBtn.className = "btn btn-outline btn-sm";
-      undoBtn.textContent = "↺ Undo";
-      undoBtn.onclick = () => {
-        if (!undoSnapshot) return;
-        state = JSON.parse(undoSnapshot);
-        undoSnapshot = null;
-        saveState();
-        renderAll();
-        undoBtn.disabled = true;
-        undoBtn.textContent = "Undone";
-        showToast("Last AI change undone");
-      };
-      bar.appendChild(undoBtn);
+      if (!skipSave) {
+        const undoBtn = document.createElement("button");
+        undoBtn.type = "button";
+        undoBtn.className = "btn btn-outline btn-sm";
+        undoBtn.textContent = "↺ Undo";
+        undoBtn.onclick = () => {
+          if (!undoSnapshot) return;
+          state = JSON.parse(undoSnapshot);
+          undoSnapshot = null;
+          saveState();
+          renderAll();
+          undoBtn.disabled = true;
+          undoBtn.textContent = "Undone";
+          showToast("Last AI change undone");
+        };
+        bar.appendChild(undoBtn);
+      }
       wrap.appendChild(bar);
     }
 
@@ -1769,7 +2064,7 @@
         body: JSON.stringify({
           pin: activePin || "2026",
           message: msg,
-          history: chatHistory,
+          history: chatHistory.slice(-10),
           context: buildAiContext(),
         }),
       });
@@ -1780,6 +2075,8 @@
         const fallback = localFallbackReply(msg);
         if (fallback) {
           appendChatMessage("assistant", fallback);
+          chatHistory.push({ role: "user", text: msg }, { role: "assistant", text: fallback, appliedCount: 0 });
+          saveChatHistory();
         } else {
           appendChatMessage("assistant", `⚠ ${data.error || "AI request failed"}`);
         }
@@ -1787,9 +2084,11 @@
       }
 
       const appliedCount = applyAiActions(data.actions);
-      appendChatMessage("assistant", data.reply || "Done!", appliedCount);
-      chatHistory.push({ role: "user", text: msg }, { role: "assistant", text: data.reply || "" });
-      if (chatHistory.length > 10) chatHistory = chatHistory.slice(-10);
+      const replyText = data.reply || "Done!";
+      appendChatMessage("assistant", replyText, appliedCount);
+      chatHistory.push({ role: "user", text: msg }, { role: "assistant", text: replyText, appliedCount });
+      if (chatHistory.length > 40) chatHistory = chatHistory.slice(-40);
+      saveChatHistory();
     } catch {
       typingEl.remove();
       appendChatMessage("assistant", "⚠ Network error. Make sure you are on the deployed Vercel URL.");
@@ -1799,5 +2098,6 @@
     }
   });
 
+  renderChatHistory();
   initPinLock();
 })();

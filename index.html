@@ -28,6 +28,7 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <span class="pill pill-blue" id="syncStatus" style="font-size:0.72rem;">☁ Local</span>
           <button type="button" class="btn btn-ghost btn-sm" id="btnLock" title="Lock app">
             🔒 Lock
           </button>
@@ -190,7 +191,19 @@
           <div class="action-summary-list" id="teamFollowupsList"></div>
         </div>
 
-        <!-- 2B: Custom Action Items (if any or empty state) -->
+        <!-- 2B: Newly Added Runners (via AI Chat or Manual) -->
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="card-header">
+            <div>
+              <h2>Added / New Runners</h2>
+              <p class="ml-caption">പുതുതായി ചേർത്ത റണ്ണേഴ്‌സ് (AI Chat വഴിയോ അല്ലാതെയോ)</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btnAddRunner">+ Add Runner</button>
+          </div>
+          <div class="action-summary-list" id="addedRunnersList"></div>
+        </div>
+
+        <!-- 2C: Custom Action Items -->
         <div class="card" style="margin-bottom: 16px;">
           <div class="card-header">
             <div>
@@ -327,7 +340,10 @@
             <p class="ml-caption" style="color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Manglish / Malayalam / English</p>
           </div>
         </div>
-        <button type="button" class="btn-close" id="aiClose" style="color:#fff;font-size:1.25rem;" aria-label="Close AI Chat">✕</button>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="aiClearBtn" title="Clear chat history">🗑 Clear</button>
+          <button type="button" class="btn-close" id="aiClose" style="color:#fff;font-size:1.25rem;" aria-label="Close AI Chat">✕</button>
+        </div>
       </div>
 
       <div class="ai-chips" id="aiChips">
