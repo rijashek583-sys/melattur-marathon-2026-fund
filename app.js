@@ -1474,6 +1474,12 @@
   aiClose.addEventListener("click", () => {
     aiBackdrop.hidden = true;
   });
+  const aiBackBtn = document.getElementById("aiBackBtn");
+  if (aiBackBtn) {
+    aiBackBtn.addEventListener("click", () => {
+      aiBackdrop.hidden = true;
+    });
+  }
   aiBackdrop.addEventListener("click", (e) => {
     if (e.target === aiBackdrop) aiBackdrop.hidden = true;
   });

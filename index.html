@@ -318,11 +318,16 @@
   <div class="ai-drawer-backdrop" id="aiBackdrop" hidden>
     <aside class="ai-drawer" role="dialog" aria-modal="true" aria-label="AI Chat Assistant">
       <div class="ai-header">
-        <div>
-          <h3>✨ ChatGPT Marathon Assistant</h3>
-          <p class="ml-caption" style="color:#cbd5e1;">Chat in Manglish, Malayalam or English — auto-updates tracker</p>
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <button type="button" class="btn btn-ghost btn-sm" id="aiBackBtn" aria-label="Back to Tracker">
+            ← Back
+          </button>
+          <div style="min-width:0;">
+            <h3>✨ ChatGPT Assistant</h3>
+            <p class="ml-caption" style="color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Manglish / Malayalam / English</p>
+          </div>
         </div>
-        <button type="button" class="btn-close" id="aiClose" style="color:#fff;" aria-label="Close AI Chat">✕</button>
+        <button type="button" class="btn-close" id="aiClose" style="color:#fff;font-size:1.25rem;" aria-label="Close AI Chat">✕</button>
       </div>
 
       <div class="ai-chips" id="aiChips">
