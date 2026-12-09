@@ -1400,104 +1400,10 @@
   const aiSendBtn = document.getElementById("aiSendBtn");
   const aiMessages = document.getElementById("aiMessages");
   const aiChips = document.getElementById("aiChips");
-  const micBtn = document.getElementById("micBtn");
-  const btnVoiceOut = document.getElementById("btnVoiceOut");
-  const voiceLang = document.getElementById("voiceLang");
 
   let activePin = sessionStorage.getItem(PIN_SESSION_KEY) || "";
   let chatHistory = [];
   let undoSnapshot = null;
-  let voiceOutputEnabled = false;
-  let recognition = null;
-  let isListening = false;
-
-  function speakText(text) {
-    if (!("speechSynthesis" in window) || !text) return;
-    window.speechSynthesis.cancel();
-    const cleaned = String(text)
-      .replace(/[*_`#]/g, "")
-      .replace(/₹/g, "Rupees ")
-      .trim();
-    const utter = new SpeechSynthesisUtterance(cleaned);
-    utter.lang = /[\u0D00-\u0D7F]/.test(cleaned) ? "ml-IN" : "en-IN";
-    utter.rate = 1.02;
-    window.speechSynthesis.speak(utter);
-  }
-
-  btnVoiceOut.addEventListener("click", () => {
-    voiceOutputEnabled = !voiceOutputEnabled;
-    if (voiceOutputEnabled) {
-      btnVoiceOut.textContent = "🔊 Voice On";
-      showToast("AI Voice reply enabled");
-    } else {
-      btnVoiceOut.textContent = "🔇 Voice Off";
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-      showToast("AI Voice reply muted");
-    }
-  });
-
-  function setupVoiceInput() {
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      micBtn.addEventListener("click", () => {
-        showToast("Voice input not supported in this browser (try Chrome/Safari)");
-      });
-      return;
-    }
-
-    recognition = new SpeechRec();
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-
-    recognition.onstart = () => {
-      isListening = true;
-      micBtn.classList.add("listening");
-      micBtn.textContent = "⏹";
-      aiInput.placeholder = "Listening... സംസാരിക്കൂ...";
-    };
-
-    recognition.onend = () => {
-      isListening = false;
-      micBtn.classList.remove("listening");
-      micBtn.textContent = "🎤";
-      aiInput.placeholder = "Type or tap 🎤 to speak...";
-    };
-
-    recognition.onerror = (ev) => {
-      isListening = false;
-      micBtn.classList.remove("listening");
-      micBtn.textContent = "🎤";
-      if (ev.error === "not-allowed") {
-        showToast("Microphone permission denied");
-      } else {
-        showToast("Could not hear clearly, try again");
-      }
-    };
-
-    recognition.onresult = (ev) => {
-      const transcript = ev.results?.[0]?.[0]?.transcript || "";
-      if (transcript.trim()) {
-        aiInput.value = transcript.trim();
-        aiForm.requestSubmit();
-      }
-    };
-
-    micBtn.addEventListener("click", () => {
-      if (isListening) {
-        recognition.stop();
-      } else {
-        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-        recognition.lang = voiceLang.value || "en-IN";
-        try {
-          recognition.start();
-        } catch {
-          recognition.stop();
-        }
-      }
-    });
-  }
-
-  setupVoiceInput();
 
   function initPinLock() {
     if (activePin) {
@@ -1803,45 +1709,30 @@
     bubble.textContent = text;
     wrap.appendChild(bubble);
 
-    if (role === "assistant") {
+    if (role === "assistant" && appliedCount > 0) {
       const bar = document.createElement("div");
       bar.className = "ai-applied-bar";
-      if (appliedCount > 0) {
-        const appliedSpan = document.createElement("span");
-        appliedSpan.className = "pill pill-emerald";
-        appliedSpan.textContent = `✓ Applied ${appliedCount} update${appliedCount > 1 ? "s" : ""}`;
-        bar.appendChild(appliedSpan);
+      const appliedSpan = document.createElement("span");
+      appliedSpan.className = "pill pill-emerald";
+      appliedSpan.textContent = `✓ Applied ${appliedCount} update${appliedCount > 1 ? "s" : ""}`;
+      bar.appendChild(appliedSpan);
 
-        const undoBtn = document.createElement("button");
-        undoBtn.type = "button";
-        undoBtn.className = "btn btn-outline btn-sm";
-        undoBtn.textContent = "↺ Undo";
-        undoBtn.onclick = () => {
-          if (!undoSnapshot) return;
-          state = JSON.parse(undoSnapshot);
-          undoSnapshot = null;
-          saveState();
-          renderAll();
-          undoBtn.disabled = true;
-          undoBtn.textContent = "Undone";
-          showToast("Last AI change undone");
-        };
-        bar.appendChild(undoBtn);
-      }
-
-      if (text !== "Thinking...") {
-        const speakBtn = document.createElement("button");
-        speakBtn.type = "button";
-        speakBtn.className = "btn btn-outline btn-sm";
-        speakBtn.textContent = "🔊 Listen";
-        speakBtn.onclick = () => speakText(text);
-        bar.appendChild(speakBtn);
-      }
-
-      if (bar.children.length > 0) wrap.appendChild(bar);
-      if (voiceOutputEnabled && text !== "Thinking...") {
-        speakText(text);
-      }
+      const undoBtn = document.createElement("button");
+      undoBtn.type = "button";
+      undoBtn.className = "btn btn-outline btn-sm";
+      undoBtn.textContent = "↺ Undo";
+      undoBtn.onclick = () => {
+        if (!undoSnapshot) return;
+        state = JSON.parse(undoSnapshot);
+        undoSnapshot = null;
+        saveState();
+        renderAll();
+        undoBtn.disabled = true;
+        undoBtn.textContent = "Undone";
+        showToast("Last AI change undone");
+      };
+      bar.appendChild(undoBtn);
+      wrap.appendChild(bar);
     }
 
     aiMessages.appendChild(wrap);

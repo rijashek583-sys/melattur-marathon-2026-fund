@@ -836,48 +836,6 @@ html, body {
 
 .ai-input-bar .input { flex: 1; min-width: 0; }
 
-.ai-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.voice-lang-select {
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 8px;
-  padding: 5px 7px;
-  font-size: 0.74rem;
-  font-family: inherit;
-  font-weight: 600;
-}
-
-.voice-lang-select option {
-  color: var(--text);
-  background: #fff;
-}
-
-.mic-btn {
-  min-width: 42px;
-  padding: 8px 10px;
-  font-size: 1.05rem;
-  flex-shrink: 0;
-}
-
-.mic-btn.listening {
-  background: var(--rose);
-  color: #fff;
-  border-color: var(--rose);
-  animation: pulseMic 1s infinite;
-}
-
-@keyframes pulseMic {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.5); }
-  50% { box-shadow: 0 0 0 8px rgba(225, 29, 72, 0); }
-}
-
 /* PIN Overlay */
 .pin-overlay {
   position: fixed;
