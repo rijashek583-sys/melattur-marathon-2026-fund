@@ -1,14 +1,8 @@
-// Vercel Serverless Function: Gemini AI Assistant for Melattur Marathon 2026
-// Includes automatic multi-model fallback on 503/429/404 so chat stays responsive.
+// Vercel Serverless Function: OpenAI ChatGPT Assistant for Melattur Marathon 2026
 
-const MODELS = [
-  "gemini-3.5-flash-lite",
-  "gemini-3.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash",
-];
+const OPENAI_MODELS = ["gpt-4o-mini", "gpt-4.1-mini"];
 
-const SYSTEM_INSTRUCTION = `You are the smart AI assistant for "MELATTUR MARATHON 2026" Fund, Actions & Expenses Tracker.
+const SYSTEM_INSTRUCTION = `You are the smart ChatGPT assistant for "MELATTUR MARATHON 2026" Fund, Actions & Expenses Tracker.
 The user speaks Manglish (Malayalam in English letters), Malayalam, or English. Always reply warmly, concisely, and accurately in the same language style the user used (e.g. Manglish/Malayalam if they write Manglish/Malayalam, English if they write English).
 
 You receive:
@@ -41,21 +35,18 @@ Allowed action types:
 12. export_pdf: { "type": "export_pdf" } (use when the user asks for an updated PDF report download!)
 `;
 
-async function callGemini(model, apiKey, contents) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-    apiKey
-  )}`;
-
-  return fetch(url, {
+async function callOpenAI(model, apiKey, messages) {
+  return fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
     body: JSON.stringify({
-      system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-      contents,
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: "application/json",
-      },
+      model,
+      temperature: 0.2,
+      response_format: { type: "json_object" },
+      messages,
     }),
   });
 }
@@ -74,10 +65,10 @@ module.exports = async (req, res) => {
       return res.status(401).json({ error: "Unauthorized: Invalid PIN" });
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) {
       return res.status(400).json({
-        error: "GEMINI_API_KEY is not set in Vercel Environment Variables.",
+        error: "OPENAI_API_KEY is not set in Vercel Environment Variables. Add your OpenAI API key and redeploy.",
       });
     }
 
@@ -87,31 +78,28 @@ module.exports = async (req, res) => {
     }
 
     const context = body.context || {};
-    const history = Array.isArray(body.history) ? body.history.slice(-6) : [];
+    const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
 
-    const contents = [
+    const messages = [
+      { role: "system", content: SYSTEM_INSTRUCTION },
       ...history.map((h) => ({
-        role: h.role === "assistant" ? "model" : "user",
-        parts: [{ text: String(h.text || "") }],
+        role: h.role === "assistant" ? "assistant" : "user",
+        content: String(h.text || ""),
       })),
       {
         role: "user",
-        parts: [
-          {
-            text: `CURRENT APP STATE:\n${JSON.stringify(context)}\n\nUSER MESSAGE:\n${message}`,
-          },
-        ],
+        content: `CURRENT APP STATE:\n${JSON.stringify(context)}\n\nUSER MESSAGE:\n${message}`,
       },
     ];
 
     let lastStatus = 500;
     let lastErr = "";
 
-    for (const model of MODELS) {
-      const geminiRes = await callGemini(model, apiKey, contents);
-      if (geminiRes.ok) {
-        const data = await geminiRes.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    for (const model of OPENAI_MODELS) {
+      const openaiRes = await callOpenAI(model, apiKey, messages);
+      if (openaiRes.ok) {
+        const data = await openaiRes.json();
+        const rawText = data?.choices?.[0]?.message?.content || "{}";
         let parsed;
         try {
           parsed = JSON.parse(rawText);
@@ -125,16 +113,15 @@ module.exports = async (req, res) => {
         });
       }
 
-      lastStatus = geminiRes.status;
-      lastErr = await geminiRes.text();
-      // Only retry next model on transient/availability errors (404, 429, 500, 503)
+      lastStatus = openaiRes.status;
+      lastErr = await openaiRes.text();
       if (![404, 429, 500, 503].includes(lastStatus)) {
         break;
       }
     }
 
     return res.status(502).json({
-      error: `Gemini API temporarily busy (${lastStatus}): ${lastErr.slice(0, 180)}`,
+      error: `OpenAI API error (${lastStatus}): ${lastErr.slice(0, 200)}`,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Server error" });

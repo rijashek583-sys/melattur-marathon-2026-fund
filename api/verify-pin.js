@@ -17,7 +17,7 @@ module.exports = async (req, res) => {
     return res.status(200).json({
       ok: true,
       usingDefaultPin: !process.env.APP_PIN,
-      aiConfigured: Boolean(process.env.GEMINI_API_KEY),
+      aiConfigured: Boolean(process.env.OPENAI_API_KEY),
     });
   } catch (err) {
     return res.status(400).json({ ok: false, error: "Invalid request" });
