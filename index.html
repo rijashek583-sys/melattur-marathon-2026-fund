@@ -34,6 +34,9 @@
           <button type="button" class="btn btn-ghost btn-sm" id="btnExcel" title="Download updated Excel (CSV)">
             📊 Excel
           </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnPdf" title="Download updated PDF report">
+            📄 PDF
+          </button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnExport" title="Export backup JSON">
             ⬇ Backup
           </button>
@@ -326,6 +329,8 @@
         <button type="button" class="ai-chip" data-prompt="Ippo kayyil ethra cash balance und?">Cash balance ethra?</button>
         <button type="button" class="ai-chip" data-prompt="Ini cheyyanulla pending actions enthellam aanu?">Pending actions?</button>
         <button type="button" class="ai-chip" data-prompt="Alanallur 5581.44 full received akk">Alanallur paid akk</button>
+        <button type="button" class="ai-chip" data-prompt="Updated PDF report download cheyy">PDF report thaa</button>
+        <button type="button" class="ai-chip" data-prompt="Updated Excel download cheyy">Excel thaa</button>
         <button type="button" class="ai-chip" data-prompt="Waterinu 500 roopa expense add cheyy">Add expense ₹500</button>
       </div>
 
@@ -378,6 +383,8 @@
   <!-- Toast Notification -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <script src="data.js"></script>
   <script src="app.js"></script>
 </body>

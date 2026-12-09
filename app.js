@@ -1168,6 +1168,175 @@
 
   document.getElementById("btnExcel").addEventListener("click", downloadUpdatedExcel);
 
+  function downloadUpdatedPdf() {
+    const m = computeMetrics();
+    const jspdfNS = window.jspdf;
+    if (!jspdfNS || !jspdfNS.jsPDF) {
+      window.print();
+      return;
+    }
+
+    const doc = new jspdfNS.jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+    const today = new Date().toISOString().slice(0, 10);
+
+    // Header
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, doc.internal.pageSize.getWidth(), 62, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(15);
+    doc.setFont("helvetica", "bold");
+    doc.text("MELATTUR MARATHON 2026", 32, 28);
+    doc.setFontSize(9.5);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Updated Fund, Expenses & Action Report  |  Generated: ${today}`, 32, 46);
+
+    // 1. Teams Fund Table
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.text("1. Group Fund Calculation", 32, 84);
+
+    const teamRows = state.teams.map((t) => [
+      t.name,
+      String(t.runners),
+      String(t.free),
+      fmt(t.expected),
+      fmt(t.received),
+      fmt(t.expected - t.received),
+      fmt(t.platformPayable),
+      fmt(t.received - t.platformPayable),
+      t.status,
+    ]);
+    teamRows.push([
+      "TOTAL",
+      String(m.totalRunners),
+      String(m.totalFree),
+      fmt(m.totalExpected),
+      fmt(m.teamsReceived),
+      fmt(m.totalShortfall),
+      fmt(m.totalPlatformPayable),
+      fmt(m.totalNetFund),
+      "",
+    ]);
+
+    doc.autoTable({
+      startY: 92,
+      margin: { left: 32, right: 32 },
+      styles: { fontSize: 7.5, cellPadding: 4 },
+      headStyles: { fillColor: [15, 23, 42], textColor: 255 },
+      head: [["Team", "Run", "Free", "Expected", "Received", "Shortfall", "Platform", "Net Fund", "Status"]],
+      body: teamRows,
+      didParseCell: (data) => {
+        if (data.row.index === teamRows.length - 1) {
+          data.cell.styles.fontStyle = "bold";
+          data.cell.styles.fillColor = [226, 232, 240];
+        }
+      },
+    });
+
+    // 2. Account Settlement
+    let y = doc.lastAutoTable.finalY + 18;
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.text("2. Account Settlement Summary", 32, y);
+
+    const settleRows = [
+      ["Total Received", `Rs. ${fmt(m.totalReceived)}`],
+      ["Total Marathon Expenses", `- Rs. ${fmt(m.totalExpenses)}`],
+      ["Current Cash Balance", `Rs. ${fmt(m.currentCashBalance)}`],
+      [`Platform Fee Payable (${state.meta.platformFeePaid ? "Paid" : "Unpaid"})`, `- Rs. ${fmt(m.platformDue)}`],
+      ["Final Net Balance", `Rs. ${fmt(m.finalBalance)}`],
+      ["Sanshou Alanallur Pending", `+ Rs. ${fmt(m.alanallurPending)}`],
+      ["Balance After Alanallur", `Rs. ${fmt(m.balanceAfterAlanallur)}`],
+    ];
+    if (m.wandoorProjAdd > 0) {
+      settleRows.push(["Projected With Wandoor (32 x 300)", `Rs. ${fmt(m.projectedBalance)}`]);
+    }
+
+    doc.autoTable({
+      startY: y + 6,
+      margin: { left: 32, right: 32 },
+      styles: { fontSize: 8.5, cellPadding: 4 },
+      headStyles: { fillColor: [37, 99, 235], textColor: 255 },
+      head: [["Particulars", "Amount (INR)"]],
+      body: settleRows,
+    });
+
+    // 3. Marathon Expenses
+    y = doc.lastAutoTable.finalY + 18;
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.text("3. Marathon Expenses", 32, y);
+
+    const expRows = state.expenses.map((e) => [
+      e.title,
+      e.category || "Other",
+      String(e.qty || 1),
+      fmt(e.rate ?? e.amount),
+      fmt(e.amount),
+      e.date || "-",
+    ]);
+    expRows.push(["TOTAL EXPENSES", "", "", "", fmt(m.totalExpenses), ""]);
+
+    doc.autoTable({
+      startY: y + 6,
+      margin: { left: 32, right: 32 },
+      styles: { fontSize: 8, cellPadding: 4 },
+      headStyles: { fillColor: [225, 29, 72], textColor: 255 },
+      head: [["Expense", "Category", "Qty", "Rate", "Total (INR)", "Date"]],
+      body: expRows,
+      didParseCell: (data) => {
+        if (data.row.index === expRows.length - 1) {
+          data.cell.styles.fontStyle = "bold";
+          data.cell.styles.fillColor = [254, 226, 226];
+        }
+      },
+    });
+
+    // 4. Pending Actions & Corrections
+    y = doc.lastAutoTable.finalY + 18;
+    if (y > 720) {
+      doc.addPage();
+      y = 40;
+    }
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.text("4. Pending Actions & Registration Corrections", 32, y);
+
+    const actionRows = [];
+    state.teams
+      .filter((t) => t.status !== "Received")
+      .forEach((t) => {
+        actionRows.push(["Team Due", t.name, `Pending: Rs. ${fmt(t.expected - t.received)}`, t.status]);
+      });
+    state.corrections.forEach((c) => {
+      actionRows.push([`Correction #${c.no}`, `${c.registeredName} (${c.ticketId})`, c.correction, c.status]);
+    });
+    state.customActions.forEach((a) => {
+      actionRows.push(["Custom Task", a.title, a.note || "-", a.done ? "Done" : "Pending"]);
+    });
+    actionRows.push([
+      "Wandoor Batch (32)",
+      "32 x Rs. 300 = Rs. 9,600",
+      `Verified: ${state.wandoorBatch.runners.filter((r) => r.verified).length}/32 | Imported: ${state.wandoorBatch.runners.filter((r) => r.imported).length}/32 (Verify: Mohanadas 21KM, Abid 27, Hadi 8-9Y)`,
+      state.meta.wandoorBatchPaid ? "Paid" : "Payment Unconfirmed",
+    ]);
+
+    doc.autoTable({
+      startY: y + 6,
+      margin: { left: 32, right: 32 },
+      styles: { fontSize: 7.5, cellPadding: 4 },
+      headStyles: { fillColor: [15, 23, 42], textColor: 255 },
+      head: [["Type", "Item", "Details", "Status"]],
+      body: actionRows,
+    });
+
+    doc.save(`Melattur_Marathon_2026_Report_${today}.pdf`);
+    showToast("Updated PDF report downloaded!");
+  }
+
+  document.getElementById("btnPdf").addEventListener("click", downloadUpdatedPdf);
+
   document.getElementById("btnExport").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -1518,6 +1687,9 @@
         applied += 1;
       } else if (act.type === "export_excel") {
         downloadUpdatedExcel();
+        applied += 1;
+      } else if (act.type === "export_pdf") {
+        downloadUpdatedPdf();
         applied += 1;
       }
     });

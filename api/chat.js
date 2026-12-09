@@ -38,6 +38,7 @@ Allowed action types:
 9. set_wandoor_paid: { "type": "set_wandoor_paid", "paid": boolean }
 10. set_platform_paid: { "type": "set_platform_paid", "paid": boolean }
 11. export_excel: { "type": "export_excel" } (use when the user asks for an updated Excel / CSV download!)
+12. export_pdf: { "type": "export_pdf" } (use when the user asks for an updated PDF report download!)
 `;
 
 async function callGemini(model, apiKey, contents) {
