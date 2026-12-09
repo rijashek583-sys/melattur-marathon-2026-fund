@@ -1273,19 +1273,63 @@
         status: c.status,
       })),
       customActions: state.customActions,
-      wandoorFlaggedRunners: state.wandoorBatch.runners
-        .filter((r) => r.flagged || !r.verified)
-        .slice(0, 12)
-        .map((r) => ({
+      wandoorBatch: {
+        count: state.wandoorBatch.runners.length,
+        amount: state.wandoorBatch.runners.length * state.wandoorBatch.feePerRunner,
+        paid: state.meta.wandoorBatchPaid,
+        runners: state.wandoorBatch.runners.map((r) => ({
           sourceNo: r.sourceNo,
           name: r.name,
           race: r.race,
           jersey: r.jersey,
+          phone: r.phone,
           verified: r.verified,
           imported: r.imported,
           flagged: r.flagged,
+          flagNote: r.flagNote,
         })),
+      },
     };
+  }
+
+  function localFallbackReply(msg) {
+    const q = msg.toLowerCase();
+    const m = computeMetrics();
+    const dueTeams = state.teams.filter((t) => t.status !== "Received");
+
+    if (q.includes("due") || q.includes("shortfall") || q.includes("pending team") || q.includes("alanallur") || q.includes("sunrise")) {
+      if (dueTeams.length === 0) return "എല്ലാ ടീമുകളും മുഴുവൻ തുകയും അടച്ചിട്ടുണ്ട് (0 team dues).";
+      const lines = dueTeams.map(
+        (t) => `• ${t.name}: ₹${fmt(t.expected - t.received)} (${t.status})${t.note ? " — " + t.note : ""}`
+      );
+      return `ഇനി ലഭിക്കാനുള്ള ${dueTeams.length} ടീം ഡ്യൂസ് ഇവയാണ്:\n${lines.join("\n")}`;
+    }
+
+    if (q.includes("cash") || q.includes("balance") || q.includes("kayyil") || q.includes("ethra")) {
+      return `• Total Received: ₹${fmt(m.totalReceived)}\n• Total Expenses: ₹${fmt(m.totalExpenses)}\n• Current Cash Balance: ₹${fmt(m.currentCashBalance)}\n• Platform Fee Due: ₹${fmt(m.platformDue)}\n• Final Net Balance: ₹${fmt(m.finalBalance)}\n• Balance after Alanallur: ₹${fmt(m.balanceAfterAlanallur)}`;
+    }
+
+    if (q.includes("expense") || q.includes("chelav") || q.includes("mash") || q.includes("medal")) {
+      const lines = state.expenses.map((e) => `• ${e.title}: ₹${fmt(e.amount)} (${e.category})`);
+      return `ആകെ ചെലവ്: ₹${fmt(m.totalExpenses)}\n${lines.join("\n")}`;
+    }
+
+    if (q.includes("correction") || q.includes("thiruth") || q.includes("action") || q.includes("pending")) {
+      const pendCorr = state.corrections.filter((c) => c.status !== "Done");
+      return `• Team Dues: ${m.pendingTeamCount} teams\n• PDF Corrections Pending: ${pendCorr.length}/5\n• Custom Tasks Pending: ${m.pendingCustomActions}\n• Wandoor Runners Pending Import: ${m.unimportedWandoor}/32 (3 flagged to verify)`;
+    }
+
+    const matchedTeam = state.teams.find((t) => q.includes(t.name.toLowerCase().split(" ")[0]));
+    if (matchedTeam) {
+      return `${matchedTeam.name}: ${matchedTeam.runners} runners, Expected ₹${fmt(matchedTeam.expected)}, Received ₹${fmt(matchedTeam.received)}, Shortfall ₹${fmt(matchedTeam.expected - matchedTeam.received)}, Status: ${matchedTeam.status}.`;
+    }
+
+    const matchedRunner = state.wandoorBatch.runners.find((r) => q.includes(r.name.toLowerCase().split(" ")[0]));
+    if (matchedRunner) {
+      return `Wandoor Row #${matchedRunner.sourceNo}: ${matchedRunner.name} | Race: ${matchedRunner.race} | Jersey: ${matchedRunner.jersey} | Phone: ${matchedRunner.phone} | Verified: ${matchedRunner.verified ? "Yes" : "No"}`;
+    }
+
+    return null;
   }
 
   function applyAiActions(actions) {
@@ -1473,7 +1517,12 @@
       typingEl.remove();
 
       if (!res.ok) {
-        appendChatMessage("assistant", `⚠ ${data.error || "AI request failed"}`);
+        const fallback = localFallbackReply(msg);
+        if (fallback) {
+          appendChatMessage("assistant", `${fallback}\n\n(Instant offline answer — Gemini servers were briefly busy)`);
+        } else {
+          appendChatMessage("assistant", `⚠ ${data.error || "AI request failed"}`);
+        }
         return;
       }
 

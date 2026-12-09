@@ -1,27 +1,33 @@
 // Vercel Serverless Function: Gemini AI Assistant for Melattur Marathon 2026
+// Includes automatic multi-model fallback on 503/429/404 so chat stays responsive.
+
+const MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
+];
 
 const SYSTEM_INSTRUCTION = `You are the smart AI assistant for "MELATTUR MARATHON 2026" Fund, Actions & Expenses Tracker.
 The user speaks Manglish (Malayalam in English letters), Malayalam, or English. Always reply warmly, concisely, and accurately in the same language style the user used (e.g. Manglish/Malayalam if they write Manglish/Malayalam, English if they write English).
 
 You receive:
 1. The user's message (and recent conversation history).
-2. The current live snapshot of the marathon data (teams, expenses, corrections, customActions, wandoorBatch summary, and calculated metrics).
+2. The COMPLETE live snapshot of the marathon data (all teams, expenses, corrections, customActions, all 32 Wandoor runners, and calculated metrics).
 
 Your job:
-- Answer questions about balances, shortfalls, expenses, pending tasks, or runners accurately using ONLY the provided state.
+- Answer ANY question about balances, shortfalls, team dues, expenses, pending tasks, corrections, or any of the 32 Wandoor runners accurately using ONLY the provided state.
 - When the user asks to update, add, mark done, or delete anything, emit the appropriate structured actions in the "actions" array so the app updates automatically.
 - If the user is only asking a question, return "actions": [].
 
 Always return valid JSON with this exact structure:
 {
   "reply": "Your clear, concise response to the user (include ₹ amounts formatted nicely).",
-  "actions": [
-    // Include 0 or more action objects from the allowed types below:
-  ]
+  "actions": []
 }
 
 Allowed action types:
-1. update_team: { "type": "update_team", "teamName": "exact or partial team name", "received": number (optional), "addReceived": number (optional, adds to current received), "runners": number (optional), "free": number (optional), "status": "Received" | "Verify shortfall" | "Pending" (optional), "note": string (optional) }
+1. update_team: { "type": "update_team", "teamName": "exact or partial team name", "received": number (optional), "addReceived": number (optional), "runners": number (optional), "free": number (optional), "status": "Received" | "Verify shortfall" | "Pending" (optional), "note": string (optional) }
 2. add_team: { "type": "add_team", "name": string, "runners": number, "free": number, "entryPerPerson": number, "platformPerPerson": number, "received": number, "status": "Received" | "Verify shortfall" | "Pending", "note": string }
 3. add_expense: { "type": "add_expense", "title": string, "titleMl": string, "category": "Payout" | "Medals/Trophies" | "Refreshments" | "Printing/Banner" | "Ground/Logistics" | "Other", "qty": number, "rate": number, "amount": number, "note": string }
 4. delete_expense: { "type": "delete_expense", "title": "partial or exact expense title" }
@@ -32,6 +38,25 @@ Allowed action types:
 9. set_wandoor_paid: { "type": "set_wandoor_paid", "paid": boolean }
 10. set_platform_paid: { "type": "set_platform_paid", "paid": boolean }
 `;
+
+async function callGemini(model, apiKey, contents) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+    apiKey
+  )}`;
+
+  return fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+      contents,
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: "application/json",
+      },
+    }),
+  });
+}
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") {
@@ -77,43 +102,37 @@ module.exports = async (req, res) => {
       },
     ];
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
+    let lastStatus = 500;
+    let lastErr = "";
 
-    const geminiRes = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-        contents,
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: "application/json",
-        },
-      }),
-    });
+    for (const model of MODELS) {
+      const geminiRes = await callGemini(model, apiKey, contents);
+      if (geminiRes.ok) {
+        const data = await geminiRes.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+        let parsed;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch {
+          parsed = { reply: rawText, actions: [] };
+        }
+        return res.status(200).json({
+          reply: parsed.reply || "Done!",
+          actions: Array.isArray(parsed.actions) ? parsed.actions : [],
+          model,
+        });
+      }
 
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      return res.status(502).json({
-        error: `Gemini API error (${geminiRes.status}): ${errText.slice(0, 200)}`,
-      });
+      lastStatus = geminiRes.status;
+      lastErr = await geminiRes.text();
+      // Only retry next model on transient/availability errors (404, 429, 500, 503)
+      if (![404, 429, 500, 503].includes(lastStatus)) {
+        break;
+      }
     }
 
-    const data = await geminiRes.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-
-    let parsed;
-    try {
-      parsed = JSON.parse(rawText);
-    } catch {
-      parsed = { reply: rawText, actions: [] };
-    }
-
-    return res.status(200).json({
-      reply: parsed.reply || "Done!",
-      actions: Array.isArray(parsed.actions) ? parsed.actions : [],
+    return res.status(502).json({
+      error: `Gemini API temporarily busy (${lastStatus}): ${lastErr.slice(0, 180)}`,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Server error" });
