@@ -320,9 +320,18 @@
       <div class="ai-header">
         <div>
           <h3>✨ Marathon AI Assistant</h3>
-          <p class="ml-caption" style="color:#cbd5e1;">Chat in Manglish, Malayalam or English — auto-updates tracker</p>
+          <p class="ml-caption" style="color:#cbd5e1;">Chat or Speak in Manglish, Malayalam or English</p>
         </div>
-        <button type="button" class="btn-close" id="aiClose" style="color:#fff;" aria-label="Close AI Chat">✕</button>
+        <div class="ai-header-actions">
+          <select id="voiceLang" class="voice-lang-select" title="Voice recognition language">
+            <option value="en-IN">EN/Manglish</option>
+            <option value="ml-IN">മലയാളം</option>
+          </select>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnVoiceOut" title="Toggle AI voice reply">
+            🔇 Voice Off
+          </button>
+          <button type="button" class="btn-close" id="aiClose" style="color:#fff;" aria-label="Close AI Chat">✕</button>
+        </div>
       </div>
 
       <div class="ai-chips" id="aiChips">
@@ -348,7 +357,10 @@
       </div>
 
       <form class="ai-input-bar" id="aiForm">
-        <input type="text" id="aiInput" class="input" placeholder="Type in Manglish, Malayalam or English..." autocomplete="off" required />
+        <button type="button" class="btn btn-outline mic-btn" id="micBtn" title="Speak to AI (Voice Input)" aria-label="Voice Input">
+          🎤
+        </button>
+        <input type="text" id="aiInput" class="input" placeholder="Type or tap 🎤 to speak..." autocomplete="off" required />
         <button type="submit" class="btn btn-primary" id="aiSendBtn">Send</button>
       </form>
     </aside>
