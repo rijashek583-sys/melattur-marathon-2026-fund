@@ -28,6 +28,9 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnLock" title="Lock app">
+            🔒 Lock
+          </button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnExport" title="Export backup JSON">
             ⬇ Backup
           </button>
@@ -297,6 +300,65 @@
         <span class="m-label">3. Expenses</span>
       </button>
     </nav>
+  </div>
+
+  <!-- Floating AI Assistant Button -->
+  <button type="button" class="ai-fab" id="aiFab" aria-label="Open AI Chat Assistant">
+    <span class="ai-fab-icon">✨</span>
+    <span class="ai-fab-text">AI Chat</span>
+  </button>
+
+  <!-- ChatGPT-Style AI Assistant Drawer -->
+  <div class="ai-drawer-backdrop" id="aiBackdrop" hidden>
+    <aside class="ai-drawer" role="dialog" aria-modal="true" aria-label="AI Chat Assistant">
+      <div class="ai-header">
+        <div>
+          <h3>✨ Marathon AI Assistant</h3>
+          <p class="ml-caption" style="color:#cbd5e1;">Chat in Manglish, Malayalam or English — auto-updates tracker</p>
+        </div>
+        <button type="button" class="btn-close" id="aiClose" style="color:#fff;" aria-label="Close AI Chat">✕</button>
+      </div>
+
+      <div class="ai-chips" id="aiChips">
+        <button type="button" class="ai-chip" data-prompt="Ippo kayyil ethra cash balance und?">Cash balance ethra?</button>
+        <button type="button" class="ai-chip" data-prompt="Ini cheyyanulla pending actions enthellam aanu?">Pending actions?</button>
+        <button type="button" class="ai-chip" data-prompt="Alanallur 5581.44 full received akk">Alanallur paid akk</button>
+        <button type="button" class="ai-chip" data-prompt="Waterinu 500 roopa expense add cheyy">Add expense ₹500</button>
+      </div>
+
+      <div class="ai-messages" id="aiMessages">
+        <div class="ai-msg assistant">
+          <div class="ai-bubble">
+            ഹലോ! ഞാൻ <strong>Melattur Marathon 2026 AI Assistant</strong> ആണ്.<br />
+            നിങ്ങൾക്ക് ChatGPT പോലെ ഇവിടെ ടൈപ്പ് ചെയ്താൽ ഫണ്ട്, ചെലവുകൾ, തിരുത്തലുകൾ എന്നിവ <strong>automatic ആയി അപ്ഡേറ്റ്</strong> ആകും:<br />
+            • <em>"Alanallur full paid akk"</em><br />
+            • <em>"Waterinu 450 expense add cheyy"</em><br />
+            • <em>"Shifa correction done akk"</em><br />
+            • <em>"Ippo ethra cash balance und?"</em>
+          </div>
+        </div>
+      </div>
+
+      <form class="ai-input-bar" id="aiForm">
+        <input type="text" id="aiInput" class="input" placeholder="Type in Manglish, Malayalam or English..." autocomplete="off" required />
+        <button type="submit" class="btn btn-primary" id="aiSendBtn">Send</button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- 4-Digit PIN Lock Overlay -->
+  <div class="pin-overlay" id="pinOverlay">
+    <div class="pin-card">
+      <div class="brand-badge" style="margin:0 auto 12px;">MM26</div>
+      <h2>Melattur Marathon 2026</h2>
+      <p class="ml-caption">Enter 4-digit PIN to unlock • ആപ്പ് തുറക്കാൻ PIN നൽകുക</p>
+      <form id="pinForm" class="pin-form">
+        <input type="password" inputmode="numeric" maxlength="8" id="pinInput" class="input pin-input" placeholder="••••" autocomplete="current-password" required />
+        <div class="pin-error" id="pinError"></div>
+        <button type="submit" class="btn btn-primary" id="pinSubmitBtn" style="width:100%;">Unlock / തുറക്കുക</button>
+      </form>
+      <p class="ml-caption" style="margin-top:10px;">Default PIN (if not set in Vercel): <code>2026</code></p>
+    </div>
   </div>
 
   <!-- Modal -->

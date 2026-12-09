@@ -1140,4 +1140,355 @@
 
   // Initial Render
   renderAll();
+
+  // =========================================================
+  // 4-DIGIT PIN LOCK & GEMINI AI CHAT ASSISTANT
+  // =========================================================
+  const PIN_SESSION_KEY = "mm26_unlocked_pin";
+  const pinOverlay = document.getElementById("pinOverlay");
+  const pinForm = document.getElementById("pinForm");
+  const pinInput = document.getElementById("pinInput");
+  const pinError = document.getElementById("pinError");
+  const pinSubmitBtn = document.getElementById("pinSubmitBtn");
+  const btnLock = document.getElementById("btnLock");
+
+  const aiFab = document.getElementById("aiFab");
+  const aiBackdrop = document.getElementById("aiBackdrop");
+  const aiClose = document.getElementById("aiClose");
+  const aiForm = document.getElementById("aiForm");
+  const aiInput = document.getElementById("aiInput");
+  const aiSendBtn = document.getElementById("aiSendBtn");
+  const aiMessages = document.getElementById("aiMessages");
+  const aiChips = document.getElementById("aiChips");
+
+  let activePin = sessionStorage.getItem(PIN_SESSION_KEY) || "";
+  let chatHistory = [];
+  let undoSnapshot = null;
+
+  function initPinLock() {
+    if (activePin) {
+      pinOverlay.hidden = true;
+    } else {
+      pinOverlay.hidden = false;
+    }
+  }
+
+  pinForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const entered = pinInput.value.trim();
+    if (!entered) return;
+    pinError.textContent = "";
+    pinSubmitBtn.disabled = true;
+    pinSubmitBtn.textContent = "Checking...";
+
+    try {
+      if (location.protocol === "file:") {
+        if (entered === "2026") {
+          activePin = entered;
+          sessionStorage.setItem(PIN_SESSION_KEY, entered);
+          pinOverlay.hidden = true;
+          pinInput.value = "";
+        } else {
+          pinError.textContent = "Incorrect PIN (local default: 2026)";
+        }
+        return;
+      }
+
+      const res = await fetch("/api/verify-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: entered }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        pinError.textContent = data.error || "Incorrect PIN";
+        return;
+      }
+      activePin = entered;
+      sessionStorage.setItem(PIN_SESSION_KEY, entered);
+      pinOverlay.hidden = true;
+      pinInput.value = "";
+      if (data.usingDefaultPin) {
+        showToast("Unlocked (Set APP_PIN in Vercel for custom PIN)");
+      }
+    } catch {
+      pinError.textContent = "Could not verify PIN. Check connection.";
+    } finally {
+      pinSubmitBtn.disabled = false;
+      pinSubmitBtn.textContent = "Unlock / തുറക്കുക";
+    }
+  });
+
+  btnLock.addEventListener("click", () => {
+    activePin = "";
+    sessionStorage.removeItem(PIN_SESSION_KEY);
+    pinOverlay.hidden = false;
+    pinInput.focus();
+  });
+
+  // AI Drawer open/close
+  aiFab.addEventListener("click", () => {
+    aiBackdrop.hidden = false;
+    aiInput.focus();
+  });
+  aiClose.addEventListener("click", () => {
+    aiBackdrop.hidden = true;
+  });
+  aiBackdrop.addEventListener("click", (e) => {
+    if (e.target === aiBackdrop) aiBackdrop.hidden = true;
+  });
+
+  aiChips.addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-prompt]");
+    if (!chip) return;
+    aiInput.value = chip.dataset.prompt;
+    aiForm.requestSubmit();
+  });
+
+  function buildAiContext() {
+    const m = computeMetrics();
+    return {
+      metrics: m,
+      meta: state.meta,
+      teams: state.teams.map((t) => ({
+        name: t.name,
+        runners: t.runners,
+        free: t.free,
+        expected: t.expected,
+        received: t.received,
+        platformPayable: t.platformPayable,
+        status: t.status,
+      })),
+      expenses: state.expenses.map((e) => ({
+        title: e.title,
+        category: e.category,
+        qty: e.qty,
+        rate: e.rate,
+        amount: e.amount,
+      })),
+      corrections: state.corrections.map((c) => ({
+        no: c.no,
+        registeredName: c.registeredName,
+        correction: c.correction,
+        status: c.status,
+      })),
+      customActions: state.customActions,
+      wandoorFlaggedRunners: state.wandoorBatch.runners
+        .filter((r) => r.flagged || !r.verified)
+        .slice(0, 12)
+        .map((r) => ({
+          sourceNo: r.sourceNo,
+          name: r.name,
+          race: r.race,
+          jersey: r.jersey,
+          verified: r.verified,
+          imported: r.imported,
+          flagged: r.flagged,
+        })),
+    };
+  }
+
+  function applyAiActions(actions) {
+    if (!Array.isArray(actions) || actions.length === 0) return 0;
+    undoSnapshot = JSON.stringify(state);
+    let applied = 0;
+
+    actions.forEach((act) => {
+      if (!act || !act.type) return;
+
+      if (act.type === "update_team") {
+        const q = String(act.teamName || "").toLowerCase();
+        const team = state.teams.find((t) => t.name.toLowerCase().includes(q));
+        if (team) {
+          if (typeof act.runners === "number") team.runners = act.runners;
+          if (typeof act.free === "number") team.free = act.free;
+          if (typeof act.runners === "number" || typeof act.free === "number") {
+            const paid = Math.max(0, team.runners - team.free);
+            team.expected = +(paid * ((team.entryPerPerson ?? 300) + (team.platformPerPerson ?? 28.32))).toFixed(2);
+            team.platformPayable = +(team.runners * (team.platformPerPerson ?? 28.32)).toFixed(2);
+          }
+          if (typeof act.received === "number") team.received = act.received;
+          if (typeof act.addReceived === "number") team.received = +(team.received + act.addReceived).toFixed(2);
+          if (act.status) team.status = act.status;
+          if (typeof act.note === "string") team.note = act.note;
+          applied += 1;
+        }
+      } else if (act.type === "add_team") {
+        const runners = Number(act.runners) || 1;
+        const free = Number(act.free) || 0;
+        const entry = Number(act.entryPerPerson) || 300;
+        const plat = act.platformPerPerson !== undefined ? Number(act.platformPerPerson) : 28.32;
+        const paid = Math.max(0, runners - free);
+        state.teams.push({
+          id: "team-" + Date.now() + "-" + applied,
+          name: String(act.name || "New Team"),
+          runners,
+          free,
+          entryPerPerson: entry,
+          platformPerPerson: plat,
+          expected: +(paid * (entry + plat)).toFixed(2),
+          received: Number(act.received) || 0,
+          platformPayable: +(runners * plat).toFixed(2),
+          status: act.status || "Pending",
+          note: act.note || "",
+        });
+        applied += 1;
+      } else if (act.type === "add_expense") {
+        const qty = Number(act.qty) || 1;
+        const amount = Number(act.amount) || (qty * (Number(act.rate) || 0));
+        const rate = Number(act.rate) || (qty > 0 ? +(amount / qty).toFixed(2) : amount);
+        if (amount > 0) {
+          state.expenses.push({
+            id: "exp-" + Date.now() + "-" + applied,
+            title: String(act.title || "Expense"),
+            titleMl: String(act.titleMl || ""),
+            category: act.category || "Other",
+            qty,
+            rate,
+            amount,
+            date: new Date().toISOString().slice(0, 10),
+            note: act.note || "",
+          });
+          applied += 1;
+        }
+      } else if (act.type === "delete_expense") {
+        const q = String(act.title || "").toLowerCase();
+        const before = state.expenses.length;
+        state.expenses = state.expenses.filter((e) => !e.title.toLowerCase().includes(q));
+        if (state.expenses.length !== before) applied += 1;
+      } else if (act.type === "toggle_correction") {
+        const corr = state.corrections.find(
+          (c) =>
+            (act.no && c.no === Number(act.no)) ||
+            (act.name && c.registeredName.toLowerCase().includes(String(act.name).toLowerCase())) ||
+            (act.name && c.correction.toLowerCase().includes(String(act.name).toLowerCase()))
+        );
+        if (corr) {
+          corr.status = act.status === "Pending" ? "Pending" : "Done";
+          applied += 1;
+        }
+      } else if (act.type === "add_action") {
+        if (act.title) {
+          state.customActions.push({
+            id: "act-" + Date.now() + "-" + applied,
+            title: String(act.title),
+            note: String(act.note || ""),
+            done: false,
+          });
+          applied += 1;
+        }
+      } else if (act.type === "toggle_action") {
+        const q = String(act.title || "").toLowerCase();
+        const item = state.customActions.find((a) => a.title.toLowerCase().includes(q));
+        if (item) {
+          item.done = typeof act.done === "boolean" ? act.done : !item.done;
+          applied += 1;
+        }
+      } else if (act.type === "verify_wandoor_runner") {
+        const q = String(act.name || "").toLowerCase();
+        const runner = state.wandoorBatch.runners.find((r) => r.name.toLowerCase().includes(q));
+        if (runner) {
+          if (typeof act.verified === "boolean") runner.verified = act.verified;
+          if (typeof act.imported === "boolean") runner.imported = act.imported;
+          if (act.race) runner.race = act.race;
+          if (act.jersey) runner.jersey = act.jersey;
+          if (runner.verified) runner.flagged = false;
+          applied += 1;
+        }
+      } else if (act.type === "set_wandoor_paid") {
+        state.meta.wandoorBatchPaid = Boolean(act.paid);
+        applied += 1;
+      } else if (act.type === "set_platform_paid") {
+        state.meta.platformFeePaid = Boolean(act.paid);
+        applied += 1;
+      }
+    });
+
+    if (applied > 0) {
+      saveState();
+      renderAll();
+    }
+    return applied;
+  }
+
+  function appendChatMessage(role, text, appliedCount = 0) {
+    const wrap = document.createElement("div");
+    wrap.className = `ai-msg ${role}`;
+    const bubble = document.createElement("div");
+    bubble.className = "ai-bubble";
+    bubble.textContent = text;
+    wrap.appendChild(bubble);
+
+    if (role === "assistant" && appliedCount > 0) {
+      const bar = document.createElement("div");
+      bar.className = "ai-applied-bar";
+      bar.innerHTML = `<span class="pill pill-emerald">✓ Applied ${appliedCount} update${appliedCount > 1 ? "s" : ""}</span>`;
+      const undoBtn = document.createElement("button");
+      undoBtn.type = "button";
+      undoBtn.className = "btn btn-outline btn-sm";
+      undoBtn.textContent = "↺ Undo";
+      undoBtn.onclick = () => {
+        if (!undoSnapshot) return;
+        state = JSON.parse(undoSnapshot);
+        undoSnapshot = null;
+        saveState();
+        renderAll();
+        undoBtn.disabled = true;
+        undoBtn.textContent = "Undone";
+        showToast("Last AI change undone");
+      };
+      bar.appendChild(undoBtn);
+      wrap.appendChild(bar);
+    }
+
+    aiMessages.appendChild(wrap);
+    aiMessages.scrollTop = aiMessages.scrollHeight;
+    return wrap;
+  }
+
+  aiForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = aiInput.value.trim();
+    if (!msg) return;
+
+    appendChatMessage("user", msg);
+    aiInput.value = "";
+    aiSendBtn.disabled = true;
+    aiSendBtn.textContent = "...";
+
+    const typingEl = appendChatMessage("assistant", "Thinking...");
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pin: activePin || "2026",
+          message: msg,
+          history: chatHistory,
+          context: buildAiContext(),
+        }),
+      });
+      const data = await res.json();
+      typingEl.remove();
+
+      if (!res.ok) {
+        appendChatMessage("assistant", `⚠ ${data.error || "AI request failed"}`);
+        return;
+      }
+
+      const appliedCount = applyAiActions(data.actions);
+      appendChatMessage("assistant", data.reply || "Done!", appliedCount);
+      chatHistory.push({ role: "user", text: msg }, { role: "assistant", text: data.reply || "" });
+      if (chatHistory.length > 10) chatHistory = chatHistory.slice(-10);
+    } catch {
+      typingEl.remove();
+      appendChatMessage("assistant", "⚠ Network error. Make sure you are on the deployed Vercel URL.");
+    } finally {
+      aiSendBtn.disabled = false;
+      aiSendBtn.textContent = "Send";
+    }
+  });
+
+  initPinLock();
 })();
