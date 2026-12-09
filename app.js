@@ -1,39 +1,48 @@
 (function () {
-  const STORAGE_KEY = "melattur_marathon_2026_v1";
+  const STORAGE_KEY = "melattur_marathon_2026_v2";
 
   let state = loadState();
-  let activeTab = "overview";
+  let activeTab = "fund";
 
   // DOM Elements
-  const kpiGrid = document.getElementById("kpiGrid");
+  const badgeFund = document.getElementById("badgeFund");
+  const badgeActions = document.getElementById("badgeActions");
+  const mBadgeActions = document.getElementById("mBadgeActions");
+
+  // Section 1: Fund
+  const fundKpiGrid = document.getElementById("fundKpiGrid");
+  const teamSearch = document.getElementById("teamSearch");
+  const teamStatusFilter = document.getElementById("teamStatusFilter");
+  const btnAddTeam = document.getElementById("btnAddTeam");
+  const teamsTableBody = document.getElementById("teamsTableBody");
+  const teamsTableFoot = document.getElementById("teamsTableFoot");
+  const teamsMobileList = document.getElementById("teamsMobileList");
   const settlementList = document.getElementById("settlementList");
   const chkPlatformPaid = document.getElementById("chkPlatformPaid");
   const chkIncludeWandoor = document.getElementById("chkIncludeWandoor");
   const btnToggleWandoorPaid = document.getElementById("btnToggleWandoorPaid");
   const wandoorMiniStats = document.getElementById("wandoorMiniStats");
-  const urgentActionsList = document.getElementById("urgentActionsList");
 
-  const teamSearch = document.getElementById("teamSearch");
-  const teamStatusFilter = document.getElementById("teamStatusFilter");
-  const teamTotalsStrip = document.getElementById("teamTotalsStrip");
-  const teamsTableBody = document.getElementById("teamsTableBody");
-  const teamsMobileList = document.getElementById("teamsMobileList");
-  const expensesList = document.getElementById("expensesList");
-  const btnAddExpense = document.getElementById("btnAddExpense");
-
+  // Section 2: Actions
+  const actionsSummaryStrip = document.getElementById("actionsSummaryStrip");
+  const teamFollowupsList = document.getElementById("teamFollowupsList");
+  const customActionsList = document.getElementById("customActionsList");
+  const btnAddCustomAction = document.getElementById("btnAddCustomAction");
   const correctionsProgress = document.getElementById("correctionsProgress");
   const correctionsList = document.getElementById("correctionsList");
-
   const wandoorSearch = document.getElementById("wandoorSearch");
   const wandoorFilter = document.getElementById("wandoorFilter");
   const wandoorRaceFilter = document.getElementById("wandoorRaceFilter");
   const wandoorList = document.getElementById("wandoorList");
 
-  const badgeFunds = document.getElementById("badgeFunds");
-  const badgeCorrections = document.getElementById("badgeCorrections");
-  const badgeWandoor = document.getElementById("badgeWandoor");
-  const mBadgeCorrections = document.getElementById("mBadgeCorrections");
+  // Section 3: Expenses
+  const expenseKpiGrid = document.getElementById("expenseKpiGrid");
+  const btnAddExpense = document.getElementById("btnAddExpense");
+  const expensesTableBody = document.getElementById("expensesTableBody");
+  const expensesTableFoot = document.getElementById("expensesTableFoot");
+  const expensesMobileList = document.getElementById("expensesMobileList");
 
+  // Modal & Toast
   const modalBackdrop = document.getElementById("modalBackdrop");
   const modalTitle = document.getElementById("modalTitle");
   const modalForm = document.getElementById("modalForm");
@@ -46,12 +55,22 @@
 
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("melattur_marathon_2026_v1");
       if (!raw) return cloneInitial();
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.teams) || !Array.isArray(parsed.corrections)) {
         return cloneInitial();
       }
+      if (!Array.isArray(parsed.customActions)) parsed.customActions = [];
+      parsed.teams.forEach((t) => {
+        if (t.entryPerPerson === undefined) t.entryPerPerson = 300;
+        if (t.platformPerPerson === undefined) t.platformPerPerson = 28.32;
+      });
+      parsed.expenses.forEach((e) => {
+        if (e.qty === undefined) e.qty = 1;
+        if (e.rate === undefined) e.rate = e.amount;
+        if (!e.category) e.category = "Other";
+      });
       return parsed;
     } catch {
       return cloneInitial();
@@ -137,9 +156,10 @@
     const projectedBalance = balanceAfterAlanallur + wandoorProjAdd;
 
     const pendingCorrections = state.corrections.filter((c) => c.status !== "Done").length;
+    const pendingCustomActions = state.customActions.filter((a) => !a.done).length;
     const unimportedWandoor = state.wandoorBatch.runners.filter((r) => !r.imported).length;
-    const unverifiedWandoor = state.wandoorBatch.runners.filter((r) => !r.verified).length;
     const flaggedUnverified = state.wandoorBatch.runners.filter((r) => r.flagged && !r.verified).length;
+    const totalPendingActions = pendingTeamCount + pendingCorrections + pendingCustomActions + flaggedUnverified;
 
     return {
       totalRunners,
@@ -161,9 +181,10 @@
       projectedBalance,
       pendingTeamCount,
       pendingCorrections,
+      pendingCustomActions,
       unimportedWandoor,
-      unverifiedWandoor,
       flaggedUnverified,
+      totalPendingActions,
     };
   }
 
@@ -176,55 +197,132 @@
   function renderAll() {
     const m = computeMetrics();
     renderBadges(m);
-    renderOverview(m);
-    renderFunds(m);
-    renderCorrections();
-    renderWandoor();
+    renderFundSection(m);
+    renderActionsSection(m);
+    renderExpensesSection(m);
   }
 
   function renderBadges(m) {
-    badgeFunds.textContent = m.pendingTeamCount;
-    badgeFunds.style.display = m.pendingTeamCount > 0 ? "inline-flex" : "none";
+    badgeFund.textContent = m.pendingTeamCount;
+    badgeFund.style.display = m.pendingTeamCount > 0 ? "inline-flex" : "none";
 
-    badgeCorrections.textContent = m.pendingCorrections;
-    badgeCorrections.style.display = m.pendingCorrections > 0 ? "inline-flex" : "none";
+    badgeActions.textContent = m.totalPendingActions;
+    badgeActions.style.display = m.totalPendingActions > 0 ? "inline-flex" : "none";
 
-    mBadgeCorrections.textContent = m.pendingCorrections;
-    mBadgeCorrections.style.display = m.pendingCorrections > 0 ? "inline-flex" : "none";
-
-    badgeWandoor.textContent = m.unimportedWandoor;
-    badgeWandoor.style.display = m.unimportedWandoor > 0 ? "inline-flex" : "none";
+    mBadgeActions.textContent = m.totalPendingActions;
+    mBadgeActions.style.display = m.totalPendingActions > 0 ? "inline-flex" : "none";
   }
 
-  function renderOverview(m) {
-    const totalPendingActions = m.pendingCorrections + m.flaggedUnverified + m.pendingTeamCount;
-
-    kpiGrid.innerHTML = `
+  // SECTION 1: FUND CALCULATION
+  function renderFundSection(m) {
+    fundKpiGrid.innerHTML = `
+      <div class="kpi-card">
+        <div class="kpi-label">Original / Expected</div>
+        <div class="kpi-ml">ആകെ പ്രതീക്ഷിക്കുന്ന തുക (${m.totalRunners} runners)</div>
+        <div class="kpi-value">₹${fmt(m.totalExpected)}</div>
+        <div class="kpi-sub">Shortfall: ₹${fmt(m.totalShortfall)}</div>
+      </div>
       <div class="kpi-card emerald">
         <div class="kpi-label">Total Received</div>
-        <div class="kpi-ml">ആകെ ലഭിച്ച തുക</div>
+        <div class="kpi-ml">ഇതുവരെ ലഭിച്ചത്</div>
         <div class="kpi-value">₹${fmt(m.totalReceived)}</div>
-        <div class="kpi-sub">Expected (196): ₹${fmt(m.totalExpected)}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Cash Balance</div>
-        <div class="kpi-ml">കയ്യിലുള്ള ബാക്കി</div>
-        <div class="kpi-value">₹${fmt(m.currentCashBalance)}</div>
-        <div class="kpi-sub">After ₹${fmtCompact(m.totalExpenses)} expenses</div>
+        <div class="kpi-sub">${state.meta.wandoorBatchPaid ? "Includes Wandoor ₹9,600" : "Teams only"}</div>
       </div>
       <div class="kpi-card amber">
-        <div class="kpi-label">Final Net Balance</div>
-        <div class="kpi-ml">പ്ലാറ്റ്‌ഫോം ഫീ കഴിച്ച്</div>
-        <div class="kpi-value">₹${fmt(m.finalBalance)}</div>
-        <div class="kpi-sub">${state.meta.platformFeePaid ? "Platform fee paid" : `Platform due: ₹${fmt(m.platformDue)}`}</div>
+        <div class="kpi-label">Cash Balance</div>
+        <div class="kpi-ml">ചെലവ് കഴിച്ച് കയ്യിലുള്ളത്</div>
+        <div class="kpi-value">₹${fmt(m.currentCashBalance)}</div>
+        <div class="kpi-sub">Expenses: −₹${fmtCompact(m.totalExpenses)}</div>
       </div>
       <div class="kpi-card rose">
-        <div class="kpi-label">Pending Actions</div>
-        <div class="kpi-ml">ചെയ്യാനുള്ള കാര്യങ്ങൾ</div>
-        <div class="kpi-value">${totalPendingActions}</div>
-        <div class="kpi-sub">${m.pendingCorrections} fixes • ${m.pendingTeamCount} team dues • ${m.unimportedWandoor} Wandoor</div>
+        <div class="kpi-label">Final Net Balance</div>
+        <div class="kpi-ml">പ്ലാറ്റ്‌ഫോം ഫീ കഴിച്ച് ബാക്കി</div>
+        <div class="kpi-value">₹${fmt(m.finalBalance)}</div>
+        <div class="kpi-sub">${state.meta.platformFeePaid ? "Platform fee paid" : `Platform due: −₹${fmt(m.platformDue)}`}</div>
       </div>
     `;
+
+    const q = teamSearch.value.trim().toLowerCase();
+    const statusFilter = teamStatusFilter.value;
+
+    const filtered = state.teams.filter((t) => {
+      const matchQ = !q || t.name.toLowerCase().includes(q) || (t.note && t.note.toLowerCase().includes(q));
+      const matchS = statusFilter === "all" || t.status === statusFilter;
+      return matchQ && matchS;
+    });
+
+    teamsTableBody.innerHTML = filtered
+      .map((t) => {
+        const shortfall = t.expected - t.received;
+        const net = t.received - t.platformPayable;
+        const perPerson = (Number(t.entryPerPerson) || 0) + (Number(t.platformPerPerson) || 0);
+        return `
+          <tr>
+            <td>
+              <strong>${esc(t.name)}</strong>
+              ${t.note ? `<span class="team-note-sub">${esc(t.note)}</span>` : ""}
+            </td>
+            <td class="num">${t.runners}</td>
+            <td class="num">${t.free}</td>
+            <td class="num">₹${fmtCompact(perPerson)}</td>
+            <td class="num">₹${fmt(t.expected)}</td>
+            <td class="num"><strong>₹${fmt(t.received)}</strong></td>
+            <td class="num" style="color:${shortfall > 1 ? "var(--rose)" : "var(--text-muted)"}">₹${fmt(shortfall)}</td>
+            <td class="num">₹${fmt(t.platformPayable)}</td>
+            <td class="num">₹${fmt(net)}</td>
+            <td>${statusPill(t.status)}</td>
+            <td>
+              <button type="button" class="btn btn-outline btn-sm" data-edit-team="${t.id}">Edit</button>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    teamsTableFoot.innerHTML = `
+      <tr>
+        <td>TOTAL (${state.teams.length} Teams)</td>
+        <td class="num">${m.totalRunners}</td>
+        <td class="num">${m.totalFree}</td>
+        <td class="num">—</td>
+        <td class="num">₹${fmt(m.totalExpected)}</td>
+        <td class="num">₹${fmt(m.teamsReceived)}</td>
+        <td class="num">₹${fmt(m.totalShortfall)}</td>
+        <td class="num">₹${fmt(m.totalPlatformPayable)}</td>
+        <td class="num">₹${fmt(m.totalNetFund)}</td>
+        <td colspan="2"></td>
+      </tr>
+    `;
+
+    teamsMobileList.innerHTML = filtered
+      .map((t) => {
+        const shortfall = t.expected - t.received;
+        const net = t.received - t.platformPayable;
+        const perPerson = (Number(t.entryPerPerson) || 0) + (Number(t.platformPerPerson) || 0);
+        return `
+          <div class="team-card">
+            <div class="team-card-top">
+              <div>
+                <div class="team-card-title">${esc(t.name)}</div>
+                <div class="ml-caption">${t.runners} runners${t.free ? ` (${t.free} free)` : ""} • ₹${fmtCompact(perPerson)}/person</div>
+              </div>
+              ${statusPill(t.status)}
+            </div>
+            <div class="team-card-metrics">
+              <div class="metric-cell"><span>Original/Expected</span><strong>₹${fmtCompact(t.expected)}</strong></div>
+              <div class="metric-cell"><span>Received</span><strong>₹${fmtCompact(t.received)}</strong></div>
+              <div class="metric-cell"><span>Shortfall</span><strong style="color:${shortfall > 1 ? "var(--rose)" : "inherit"}">₹${fmtCompact(shortfall)}</strong></div>
+              <div class="metric-cell"><span>Platform</span><strong>₹${fmtCompact(t.platformPayable)}</strong></div>
+              <div class="metric-cell"><span>Net Fund</span><strong>₹${fmtCompact(net)}</strong></div>
+              <div class="metric-cell" style="display:flex;align-items:flex-end;justify-content:flex-end;">
+                <button type="button" class="btn btn-outline btn-sm" data-edit-team="${t.id}">Edit</button>
+              </div>
+            </div>
+            ${t.note ? `<div class="ml-caption" style="color:var(--amber);">⚠ ${esc(t.note)}</div>` : ""}
+          </div>
+        `;
+      })
+      .join("");
 
     chkPlatformPaid.checked = !!state.meta.platformFeePaid;
     chkIncludeWandoor.checked = !!state.meta.includeWandoorInProjection;
@@ -237,20 +335,6 @@
       btnToggleWandoorPaid.className = "btn btn-sm btn-primary";
     }
 
-    const expenseRows = state.expenses
-      .map(
-        (e) => `
-      <div class="settlement-row">
-        <div class="settlement-label">
-          ${esc(e.title)}
-          <small>${esc(e.titleMl || "")}</small>
-        </div>
-        <div class="settlement-val" style="color: var(--rose);">− ₹${fmt(e.amount)}</div>
-      </div>
-    `
-      )
-      .join("");
-
     settlementList.innerHTML = `
       <div class="settlement-row">
         <div class="settlement-label">
@@ -259,7 +343,13 @@
         </div>
         <div class="settlement-val">₹${fmt(m.totalReceived)}</div>
       </div>
-      ${expenseRows}
+      <div class="settlement-row">
+        <div class="settlement-label">
+          Total Marathon Expenses (${state.expenses.length} items)
+          <small>ആകെ ചെലവുകൾ (Details in Tab 3)</small>
+        </div>
+        <div class="settlement-val" style="color: var(--rose);">− ₹${fmt(m.totalExpenses)}</div>
+      </div>
       <div class="settlement-row highlight">
         <div class="settlement-label">
           Current Cash Balance
@@ -304,134 +394,61 @@
       <div class="mini-stat"><strong>${verifiedCount}/32</strong><span>Verified</span></div>
       <div class="mini-stat"><strong>${importedCount}/32</strong><span>Imported</span></div>
     `;
-
-    const sunrise = state.teams.find((t) => t.id === "team-10");
-    const sunriseShortfall = sunrise ? Math.max(0, sunrise.expected - sunrise.received) : 0;
-
-    urgentActionsList.innerHTML = `
-      <div class="action-item" data-goto="corrections">
-        <div>
-          <div class="action-item-title">Registration Corrections (${m.pendingCorrections} pending)</div>
-          <div class="action-item-sub">രജിസ്ട്രേഷൻ തിരുത്തലുകൾ — Shifa, Mohandas, Jacob, Samad, Abdul Salim</div>
-        </div>
-        <span class="pill ${m.pendingCorrections === 0 ? "pill-emerald" : "pill-rose"}">${m.pendingCorrections === 0 ? "Done" : "Open →"}</span>
-      </div>
-      <div class="action-item" data-goto="wandoor" data-wandoor-filter="flagged">
-        <div>
-          <div class="action-item-title">Verify 3 Flagged Wandoor Runners</div>
-          <div class="action-item-sub">Mohanadas M V (21 KM), Abid (size 27), Hadi O K (8-9 Years)</div>
-        </div>
-        <span class="pill ${m.flaggedUnverified === 0 ? "pill-emerald" : "pill-amber"}">${m.flaggedUnverified === 0 ? "Verified" : `${m.flaggedUnverified} Left →`}</span>
-      </div>
-      <div class="action-item" data-goto="funds">
-        <div>
-          <div class="action-item-title">Sanshou Alanallur Payment</div>
-          <div class="action-item-sub">Pending: ₹${fmt(m.alanallurPending)} (17 runners)</div>
-        </div>
-        <span class="pill ${m.alanallurPending <= 0 ? "pill-emerald" : "pill-rose"}">${m.alanallurPending <= 0 ? "Paid" : "Pending →"}</span>
-      </div>
-      <div class="action-item" data-goto="funds">
-        <div>
-          <div class="action-item-title">Sunrise Pookottumpadam Shortfall</div>
-          <div class="action-item-sub">Confirm ₹${fmt(sunriseShortfall)} shortfall (not in projected balance)</div>
-        </div>
-        <span class="pill ${sunrise && sunrise.status === "Received" ? "pill-emerald" : "pill-amber"}">${sunrise && sunrise.status === "Received" ? "Verified" : "Verify →"}</span>
-      </div>
-    `;
   }
 
-  function renderFunds(m) {
-    teamTotalsStrip.innerHTML = `
-      <div class="total-box"><span>Total Runners</span><strong>${m.totalRunners} (${m.totalFree} Free)</strong></div>
-      <div class="total-box"><span>Expected Fund</span><strong>₹${fmt(m.totalExpected)}</strong></div>
-      <div class="total-box"><span>Teams Received</span><strong>₹${fmt(m.teamsReceived)}</strong></div>
-      <div class="total-box"><span>Shortfall</span><strong style="color: var(--rose);">₹${fmt(m.totalShortfall)}</strong></div>
-      <div class="total-box"><span>Platform Payable</span><strong>₹${fmt(m.totalPlatformPayable)}</strong></div>
+  // SECTION 2: PENDING ACTIONS
+  function renderActionsSection(m) {
+    actionsSummaryStrip.innerHTML = `
+      <div class="total-box"><span>Team Dues</span><strong style="color:var(--rose);">${m.pendingTeamCount} Teams</strong></div>
+      <div class="total-box"><span>PDF Corrections</span><strong>${m.pendingCorrections} / ${state.corrections.length} Left</strong></div>
+      <div class="total-box"><span>Custom Tasks</span><strong>${m.pendingCustomActions} Pending</strong></div>
+      <div class="total-box"><span>Wandoor Verify</span><strong style="color:var(--amber);">${m.flaggedUnverified} Flagged</strong></div>
+      <div class="total-box"><span>Wandoor Import</span><strong>${m.unimportedWandoor} / 32 Left</strong></div>
     `;
 
-    const q = teamSearch.value.trim().toLowerCase();
-    const statusFilter = teamStatusFilter.value;
-
-    const filtered = state.teams.filter((t) => {
-      const matchQ = !q || t.name.toLowerCase().includes(q) || (t.note && t.note.toLowerCase().includes(q));
-      const matchS = statusFilter === "all" || t.status === statusFilter;
-      return matchQ && matchS;
-    });
-
-    teamsTableBody.innerHTML = filtered
-      .map((t) => {
-        const shortfall = t.expected - t.received;
-        const net = t.received - t.platformPayable;
-        return `
-          <tr>
-            <td>
-              <strong>${esc(t.name)}</strong>
-              ${t.note ? `<span class="team-note-sub">${esc(t.note)}</span>` : ""}
-            </td>
-            <td class="num">${t.runners}</td>
-            <td class="num">${t.free}</td>
-            <td class="num">₹${fmt(t.expected)}</td>
-            <td class="num"><strong>₹${fmt(t.received)}</strong></td>
-            <td class="num" style="color:${shortfall > 1 ? "var(--rose)" : "var(--text-muted)"}">₹${fmt(shortfall)}</td>
-            <td class="num">₹${fmt(t.platformPayable)}</td>
-            <td class="num">₹${fmt(net)}</td>
-            <td>${statusPill(t.status)}</td>
-            <td>
-              <button type="button" class="btn btn-outline btn-sm" data-edit-team="${t.id}">Edit</button>
-            </td>
-          </tr>
-        `;
-      })
-      .join("");
-
-    teamsMobileList.innerHTML = filtered
-      .map((t) => {
-        const shortfall = t.expected - t.received;
-        const net = t.received - t.platformPayable;
-        return `
-          <div class="team-card">
-            <div class="team-card-top">
-              <div>
-                <div class="team-card-title">${esc(t.name)}</div>
-                <div class="ml-caption">${t.runners} runners${t.free ? ` (${t.free} free)` : ""}</div>
-              </div>
-              ${statusPill(t.status)}
+    const dueTeams = state.teams.filter((t) => t.status !== "Received");
+    if (dueTeams.length === 0) {
+      teamFollowupsList.innerHTML = `<div class="muted">All team payments are marked Received! 🎉</div>`;
+    } else {
+      teamFollowupsList.innerHTML = dueTeams
+        .map((t) => {
+          const shortfall = t.expected - t.received;
+          return `
+          <div class="action-item" style="cursor:default;">
+            <div>
+              <div class="action-item-title">${esc(t.name)} — ${statusPill(t.status)}</div>
+              <div class="action-item-sub">Shortfall / Pending: ₹${fmt(shortfall)} ${t.note ? `• ${esc(t.note)}` : ""}</div>
             </div>
-            <div class="team-card-metrics">
-              <div class="metric-cell"><span>Expected</span><strong>₹${fmtCompact(t.expected)}</strong></div>
-              <div class="metric-cell"><span>Received</span><strong>₹${fmtCompact(t.received)}</strong></div>
-              <div class="metric-cell"><span>Shortfall</span><strong style="color:${shortfall > 1 ? "var(--rose)" : "inherit"}">₹${fmtCompact(shortfall)}</strong></div>
-              <div class="metric-cell"><span>Platform</span><strong>₹${fmtCompact(t.platformPayable)}</strong></div>
-              <div class="metric-cell"><span>Net Fund</span><strong>₹${fmtCompact(net)}</strong></div>
-              <div class="metric-cell" style="display:flex;align-items:flex-end;justify-content:flex-end;">
-                <button type="button" class="btn btn-outline btn-sm" data-edit-team="${t.id}">Edit</button>
-              </div>
-            </div>
-            ${t.note ? `<div class="ml-caption" style="color:var(--amber);">⚠ ${esc(t.note)}</div>` : ""}
+            <button type="button" class="btn btn-outline btn-sm" data-edit-team="${t.id}">Update</button>
           </div>
         `;
-      })
-      .join("");
+        })
+        .join("");
+    }
 
-    expensesList.innerHTML = state.expenses
-      .map(
-        (e) => `
-        <div class="expense-row">
+    if (state.customActions.length === 0) {
+      customActionsList.innerHTML = `<div class="muted">No custom tasks added yet. Click "+ Add Action" above to add any pending task.</div>`;
+    } else {
+      customActionsList.innerHTML = state.customActions
+        .map(
+          (a) => `
+        <div class="action-item" style="cursor:default;${a.done ? "opacity:0.65;" : ""}">
           <div>
-            <strong>${esc(e.title)}</strong>
-            <div class="ml-caption">${esc(e.titleMl || e.note || "")}</div>
+            <div class="action-item-title" style="${a.done ? "text-decoration:line-through;" : ""}">${esc(a.title)}</div>
+            ${a.note ? `<div class="action-item-sub">${esc(a.note)}</div>` : ""}
           </div>
-          <div style="display:flex;align-items:center;gap:10px;">
-            <strong style="color:var(--rose);">₹${fmt(e.amount)}</strong>
-            <button type="button" class="btn btn-outline btn-sm" data-del-expense="${e.id}" title="Delete expense">✕</button>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm ${a.done ? "btn-outline" : "btn-emerald"}" data-toggle-custom="${a.id}">
+              ${a.done ? "Reopen" : "✓ Done"}
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" data-del-custom="${a.id}">✕</button>
           </div>
         </div>
       `
-      )
-      .join("");
-  }
+        )
+        .join("");
+    }
 
-  function renderCorrections() {
     const doneCount = state.corrections.filter((c) => c.status === "Done").length;
     correctionsProgress.textContent = `${doneCount} / ${state.corrections.length} Done`;
 
@@ -461,6 +478,8 @@
         `;
       })
       .join("");
+
+    renderWandoor();
   }
 
   function renderWandoor() {
@@ -524,6 +543,93 @@
       .join("");
   }
 
+  // SECTION 3: MARATHON EXPENSES
+  function renderExpensesSection(m) {
+    expenseKpiGrid.innerHTML = `
+      <div class="kpi-card emerald">
+        <div class="kpi-label">Total Received</div>
+        <div class="kpi-ml">ആകെ ലഭിച്ച ഫണ്ട്</div>
+        <div class="kpi-value">₹${fmt(m.totalReceived)}</div>
+        <div class="kpi-sub">Before expenses</div>
+      </div>
+      <div class="kpi-card rose">
+        <div class="kpi-label">Total Expenses</div>
+        <div class="kpi-ml">ആകെ മാരത്തോൺ ചെലവ് (${state.expenses.length})</div>
+        <div class="kpi-value">₹${fmt(m.totalExpenses)}</div>
+        <div class="kpi-sub">All recorded payouts</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Cash Balance</div>
+        <div class="kpi-ml">ചെലവ് കഴിച്ച് കയ്യിലുള്ളത്</div>
+        <div class="kpi-value">₹${fmt(m.currentCashBalance)}</div>
+        <div class="kpi-sub">Received − Expenses</div>
+      </div>
+      <div class="kpi-card amber">
+        <div class="kpi-label">Final Net Balance</div>
+        <div class="kpi-ml">പ്ലാറ്റ്‌ഫോം ഫീ കഴിച്ച് ബാക്കി</div>
+        <div class="kpi-value">₹${fmt(m.finalBalance)}</div>
+        <div class="kpi-sub">${state.meta.platformFeePaid ? "Platform fee paid" : `Platform due: ₹${fmt(m.platformDue)}`}</div>
+      </div>
+    `;
+
+    expensesTableBody.innerHTML = state.expenses
+      .map(
+        (e) => `
+      <tr>
+        <td>
+          <strong>${esc(e.title)}</strong>
+          ${e.titleMl || e.note ? `<span class="team-note-sub" style="color:var(--text-light);">${esc(e.titleMl || "")}${e.titleMl && e.note ? " • " : ""}${esc(e.note || "")}</span>` : ""}
+        </td>
+        <td><span class="pill pill-blue">${esc(e.category || "Other")}</span></td>
+        <td class="num">${e.qty || 1}</td>
+        <td class="num">₹${fmtCompact(e.rate ?? e.amount)}</td>
+        <td class="num"><strong style="color:var(--rose);">₹${fmt(e.amount)}</strong></td>
+        <td>${esc(e.date || "—")}</td>
+        <td>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-outline btn-sm" data-edit-expense="${e.id}">Edit</button>
+            <button type="button" class="btn btn-outline btn-sm" data-del-expense="${e.id}" title="Delete expense">✕</button>
+          </div>
+        </td>
+      </tr>
+    `
+      )
+      .join("");
+
+    expensesTableFoot.innerHTML = `
+      <tr>
+        <td colspan="4">TOTAL MARATHON EXPENSES (${state.expenses.length} items)</td>
+        <td class="num">₹${fmt(m.totalExpenses)}</td>
+        <td colspan="2"></td>
+      </tr>
+    `;
+
+    expensesMobileList.innerHTML = state.expenses
+      .map(
+        (e) => `
+      <div class="team-card">
+        <div class="team-card-top">
+          <div>
+            <div class="team-card-title">${esc(e.title)}</div>
+            <div class="ml-caption">${esc(e.titleMl || "")} ${e.date ? `• ${esc(e.date)}` : ""}</div>
+          </div>
+          <span class="pill pill-blue">${esc(e.category || "Other")}</span>
+        </div>
+        <div class="team-card-metrics">
+          <div class="metric-cell"><span>Qty × Rate</span><strong>${e.qty || 1} × ₹${fmtCompact(e.rate ?? e.amount)}</strong></div>
+          <div class="metric-cell"><span>Total</span><strong style="color:var(--rose);">₹${fmt(e.amount)}</strong></div>
+          <div class="metric-cell" style="display:flex;gap:6px;align-items:flex-end;justify-content:flex-end;">
+            <button type="button" class="btn btn-outline btn-sm" data-edit-expense="${e.id}">Edit</button>
+            <button type="button" class="btn btn-outline btn-sm" data-del-expense="${e.id}">✕</button>
+          </div>
+        </div>
+        ${e.note ? `<div class="ml-caption">${esc(e.note)}</div>` : ""}
+      </div>
+    `
+      )
+      .join("");
+  }
+
   // Tab Switching
   function switchTab(tabName) {
     activeTab = tabName;
@@ -540,7 +646,11 @@
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // Overview Interactions
+  // Fund Controls
+  teamSearch.addEventListener("input", () => renderFundSection(computeMetrics()));
+  teamStatusFilter.addEventListener("change", () => renderFundSection(computeMetrics()));
+  btnAddTeam.addEventListener("click", () => openTeamModal(null));
+
   chkPlatformPaid.addEventListener("change", () => {
     state.meta.platformFeePaid = chkPlatformPaid.checked;
     saveState();
@@ -561,57 +671,63 @@
     showToast(state.meta.wandoorBatchPaid ? "Wandoor ₹9,600 added to Received!" : "Wandoor payment marked unconfirmed");
   });
 
-  urgentActionsList.addEventListener("click", (e) => {
-    const item = e.target.closest(".action-item");
-    if (!item) return;
-    const target = item.dataset.goto;
-    if (item.dataset.wandoorFilter) {
-      wandoorFilter.value = item.dataset.wandoorFilter;
-    }
-    switchTab(target);
-    renderAll();
-  });
-
-  // Funds & Expenses Interactions
-  teamSearch.addEventListener("input", () => renderFunds(computeMetrics()));
-  teamStatusFilter.addEventListener("change", () => renderFunds(computeMetrics()));
-
-  document.getElementById("tab-funds").addEventListener("click", (e) => {
-    const editBtn = e.target.closest("[data-edit-team]");
-    if (editBtn) {
-      openEditTeamModal(editBtn.dataset.editTeam);
+  // Delegated clicks for Edit Team / Expenses / Actions
+  document.addEventListener("click", (e) => {
+    const editTeamBtn = e.target.closest("[data-edit-team]");
+    if (editTeamBtn) {
+      const team = state.teams.find((t) => t.id === editTeamBtn.dataset.editTeam);
+      if (team) openTeamModal(team);
       return;
     }
-    const delBtn = e.target.closest("[data-del-expense]");
-    if (delBtn) {
-      const id = delBtn.dataset.delExpense;
-      state.expenses = state.expenses.filter((x) => x.id !== id);
+
+    const editExpBtn = e.target.closest("[data-edit-expense]");
+    if (editExpBtn) {
+      const exp = state.expenses.find((x) => x.id === editExpBtn.dataset.editExpense);
+      if (exp) openExpenseModal(exp);
+      return;
+    }
+
+    const delExpBtn = e.target.closest("[data-del-expense]");
+    if (delExpBtn) {
+      state.expenses = state.expenses.filter((x) => x.id !== delExpBtn.dataset.delExpense);
       saveState();
       renderAll();
       showToast("Expense removed");
+      return;
     }
-  });
 
-  btnAddExpense.addEventListener("click", openAddExpenseModal);
+    const corrBtn = e.target.closest("[data-toggle-corr]");
+    if (corrBtn) {
+      const c = state.corrections.find((x) => x.id === corrBtn.dataset.toggleCorr);
+      if (c) {
+        c.status = c.status === "Done" ? "Pending" : "Done";
+        saveState();
+        renderAll();
+        showToast(c.status === "Done" ? `Correction #${c.no} marked Done` : `Correction #${c.no} reopened`);
+      }
+      return;
+    }
 
-  // Corrections Interactions
-  correctionsList.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-toggle-corr]");
-    if (!btn) return;
-    const c = state.corrections.find((x) => x.id === btn.dataset.toggleCorr);
-    if (!c) return;
-    c.status = c.status === "Done" ? "Pending" : "Done";
-    saveState();
-    renderAll();
-    showToast(c.status === "Done" ? `Correction #${c.no} marked Done` : `Correction #${c.no} reopened`);
-  });
+    const customToggle = e.target.closest("[data-toggle-custom]");
+    if (customToggle) {
+      const a = state.customActions.find((x) => x.id === customToggle.dataset.toggleCustom);
+      if (a) {
+        a.done = !a.done;
+        saveState();
+        renderAll();
+      }
+      return;
+    }
 
-  // Wandoor Interactions
-  wandoorSearch.addEventListener("input", renderWandoor);
-  wandoorFilter.addEventListener("change", renderWandoor);
-  wandoorRaceFilter.addEventListener("change", renderWandoor);
+    const customDel = e.target.closest("[data-del-custom]");
+    if (customDel) {
+      state.customActions = state.customActions.filter((x) => x.id !== customDel.dataset.delCustom);
+      saveState();
+      renderAll();
+      showToast("Action removed");
+      return;
+    }
 
-  wandoorList.addEventListener("click", (e) => {
     const vBtn = e.target.closest("[data-toggle-verify]");
     if (vBtn) {
       const r = state.wandoorBatch.runners.find((x) => x.id === vBtn.dataset.toggleVerify);
@@ -622,6 +738,7 @@
       }
       return;
     }
+
     const iBtn = e.target.closest("[data-toggle-import]");
     if (iBtn) {
       const r = state.wandoorBatch.runners.find((x) => x.id === iBtn.dataset.toggleImport);
@@ -632,11 +749,19 @@
       }
       return;
     }
-    const editBtn = e.target.closest("[data-edit-runner]");
-    if (editBtn) {
-      openEditRunnerModal(editBtn.dataset.editRunner);
+
+    const editRunnerBtn = e.target.closest("[data-edit-runner]");
+    if (editRunnerBtn) {
+      openEditRunnerModal(editRunnerBtn.dataset.editRunner);
     }
   });
+
+  wandoorSearch.addEventListener("input", renderWandoor);
+  wandoorFilter.addEventListener("change", renderWandoor);
+  wandoorRaceFilter.addEventListener("change", renderWandoor);
+
+  btnAddExpense.addEventListener("click", () => openExpenseModal(null));
+  btnAddCustomAction.addEventListener("click", openAddCustomActionModal);
 
   // Modals
   function closeModal() {
@@ -650,91 +775,286 @@
     if (e.target === modalBackdrop) closeModal();
   });
 
-  function openEditTeamModal(teamId) {
-    const team = state.teams.find((t) => t.id === teamId);
-    if (!team) return;
-    modalTitle.textContent = `Update Team: ${team.name}`;
+  function openTeamModal(team) {
+    const isNew = !team;
+    modalTitle.textContent = isNew ? "Add New Team / പുതിയ ടീം" : `Edit Team: ${team.name}`;
+    const initRunners = isNew ? 1 : team.runners;
+    const initFree = isNew ? 0 : team.free;
+    const initEntry = isNew ? 300 : (team.entryPerPerson ?? 300);
+    const initPlat = isNew ? 28.32 : (team.platformPerPerson ?? 28.32);
+    const initExpected = isNew ? 328.32 : team.expected;
+    const initReceived = isNew ? 0 : team.received;
+    const initPlatPay = isNew ? 28.32 : team.platformPayable;
+
     modalForm.innerHTML = `
       <div class="field">
-        <label>Expected Fund (₹)</label>
-        <input class="input" type="number" step="0.01" id="fExpected" value="${team.expected}" required />
+        <label>Team Name / ടീമിന്റെ പേര്</label>
+        <input class="input" type="text" id="tName" value="${esc(isNew ? "" : team.name)}" placeholder="e.g., Malabar Runners" required />
       </div>
-      <div class="field">
-        <label>Received Fund (₹) / ലഭിച്ച തുക</label>
-        <input class="input" type="number" step="0.01" id="fReceived" value="${team.received}" required />
+      <div class="field-grid-2">
+        <div class="field">
+          <label>Runners</label>
+          <input class="input" type="number" min="0" id="tRunners" value="${initRunners}" required />
+        </div>
+        <div class="field">
+          <label>Free Runners</label>
+          <input class="input" type="number" min="0" id="tFree" value="${initFree}" required />
+        </div>
       </div>
-      <div class="field">
-        <label>Status</label>
-        <select class="select" id="fStatus">
-          <option value="Received" ${team.status === "Received" ? "selected" : ""}>Received</option>
-          <option value="Verify shortfall" ${team.status === "Verify shortfall" ? "selected" : ""}>Verify shortfall</option>
-          <option value="Pending" ${team.status === "Pending" ? "selected" : ""}>Pending</option>
-        </select>
+      <div class="field-grid-2">
+        <div class="field">
+          <label>Entry Fee / Person (₹)</label>
+          <input class="input" type="number" step="0.01" min="0" id="tEntry" value="${initEntry}" required />
+        </div>
+        <div class="field">
+          <label>Platform / Person (₹)</label>
+          <input class="input" type="number" step="0.01" min="0" id="tPlatFee" value="${initPlat}" required />
+        </div>
       </div>
+      <label class="toggle-chip" style="justify-content:center;">
+        <input type="checkbox" id="tAutoCalc" checked />
+        <span>Auto-calculate Original Amount &amp; Platform Payable</span>
+      </label>
+      <div class="field-grid-2">
+        <div class="field">
+          <label>Original / Expected (₹)</label>
+          <input class="input" type="number" step="0.01" id="tExpected" value="${initExpected}" required />
+        </div>
+        <div class="field">
+          <label>Platform Payable (₹)</label>
+          <input class="input" type="number" step="0.01" id="tPlatPay" value="${initPlatPay}" required />
+        </div>
+      </div>
+      <div class="field-grid-2">
+        <div class="field">
+          <label>Received Amount (₹) / ലഭിച്ചത്</label>
+          <input class="input" type="number" step="0.01" id="tReceived" value="${initReceived}" required />
+        </div>
+        <div class="field">
+          <label>Status</label>
+          <select class="select" id="tStatus">
+            <option value="Received" ${!isNew && team.status === "Received" ? "selected" : ""}>Received</option>
+            <option value="Verify shortfall" ${!isNew && team.status === "Verify shortfall" ? "selected" : ""}>Verify shortfall</option>
+            <option value="Pending" ${isNew || team.status === "Pending" ? "selected" : ""}>Pending</option>
+          </select>
+        </div>
+      </div>
+      <div class="calc-preview" id="tCalcPreview"></div>
       <div class="field">
         <label>Note / കുറിപ്പ്</label>
-        <input class="input" type="text" id="fNote" value="${esc(team.note || "")}" placeholder="Optional note..." />
+        <input class="input" type="text" id="tNote" value="${esc(isNew ? "" : team.note || "")}" placeholder="Optional note..." />
       </div>
       <div class="modal-footer">
+        ${!isNew ? `<button type="button" class="btn btn-outline" id="tDelete" style="color:var(--rose);margin-right:auto;">Delete</button>` : ""}
         <button type="button" class="btn btn-outline" id="mCancel">Cancel</button>
-        <button type="submit" class="btn btn-primary">Save Changes</button>
+        <button type="submit" class="btn btn-primary">${isNew ? "Add Team" : "Save Changes"}</button>
       </div>
     `;
     modalBackdrop.hidden = false;
+
+    const elRunners = document.getElementById("tRunners");
+    const elFree = document.getElementById("tFree");
+    const elEntry = document.getElementById("tEntry");
+    const elPlatFee = document.getElementById("tPlatFee");
+    const elAuto = document.getElementById("tAutoCalc");
+    const elExpected = document.getElementById("tExpected");
+    const elPlatPay = document.getElementById("tPlatPay");
+    const elReceived = document.getElementById("tReceived");
+    const elPreview = document.getElementById("tCalcPreview");
+
+    function updateCalc(recalcTotals) {
+      const runners = Math.max(0, parseInt(elRunners.value, 10) || 0);
+      const free = Math.max(0, parseInt(elFree.value, 10) || 0);
+      const entry = Math.max(0, parseFloat(elEntry.value) || 0);
+      const platFee = Math.max(0, parseFloat(elPlatFee.value) || 0);
+      const paidRunners = Math.max(0, runners - free);
+
+      if (recalcTotals && elAuto.checked) {
+        elExpected.value = +(paidRunners * (entry + platFee)).toFixed(2);
+        elPlatPay.value = +(runners * platFee).toFixed(2);
+      }
+      const exp = parseFloat(elExpected.value) || 0;
+      const rec = parseFloat(elReceived.value) || 0;
+      const plat = parseFloat(elPlatPay.value) || 0;
+      elPreview.innerHTML = `
+        <div>Paid Runners: <strong>${paidRunners}</strong></div>
+        <div>Per Person: <strong>₹${fmtCompact(entry + platFee)}</strong></div>
+        <div>Shortfall: <strong style="color:${exp - rec > 1 ? "var(--rose)" : "var(--emerald)"}">₹${fmt(exp - rec)}</strong></div>
+        <div>Net Fund: <strong>₹${fmt(rec - plat)}</strong></div>
+      `;
+    }
+
+    [elRunners, elFree, elEntry, elPlatFee].forEach((el) =>
+      el.addEventListener("input", () => updateCalc(true))
+    );
+    [elExpected, elPlatPay, elReceived].forEach((el) =>
+      el.addEventListener("input", () => updateCalc(false))
+    );
+    elAuto.addEventListener("change", () => updateCalc(elAuto.checked));
+    updateCalc(isNew);
+
     document.getElementById("mCancel").onclick = closeModal;
+    if (!isNew) {
+      document.getElementById("tDelete").onclick = () => {
+        if (!confirm(`Delete team "${team.name}"?`)) return;
+        state.teams = state.teams.filter((x) => x.id !== team.id);
+        saveState();
+        closeModal();
+        renderAll();
+        showToast("Team deleted");
+      };
+    }
+
     modalForm.onsubmit = (e) => {
       e.preventDefault();
-      team.expected = parseFloat(document.getElementById("fExpected").value) || 0;
-      team.received = parseFloat(document.getElementById("fReceived").value) || 0;
-      team.status = document.getElementById("fStatus").value;
-      team.note = document.getElementById("fNote").value.trim();
+      const obj = {
+        id: isNew ? "team-" + Date.now() : team.id,
+        name: document.getElementById("tName").value.trim(),
+        runners: parseInt(elRunners.value, 10) || 0,
+        free: parseInt(elFree.value, 10) || 0,
+        entryPerPerson: parseFloat(elEntry.value) || 0,
+        platformPerPerson: parseFloat(elPlatFee.value) || 0,
+        expected: parseFloat(elExpected.value) || 0,
+        received: parseFloat(elReceived.value) || 0,
+        platformPayable: parseFloat(elPlatPay.value) || 0,
+        status: document.getElementById("tStatus").value,
+        note: document.getElementById("tNote").value.trim(),
+      };
+      if (!obj.name) return;
+      if (isNew) state.teams.push(obj);
+      else Object.assign(team, obj);
       saveState();
       closeModal();
       renderAll();
-      showToast(`Updated ${team.name}`);
+      showToast(isNew ? `Added ${obj.name}` : `Updated ${obj.name}`);
     };
   }
 
-  function openAddExpenseModal() {
-    modalTitle.textContent = "Add Expense / പുതിയ ചെലവ്";
+  function openExpenseModal(exp) {
+    const isNew = !exp;
+    modalTitle.textContent = isNew ? "Add Expense / പുതിയ ചെലവ്" : `Edit Expense: ${exp.title}`;
+    const cats = ["Payout", "Medals/Trophies", "Refreshments", "Printing/Banner", "Ground/Logistics", "Other"];
+
     modalForm.innerHTML = `
       <div class="field">
-        <label>Expense Title (English)</label>
-        <input class="input" type="text" id="eTitle" placeholder="e.g., Water & Refreshments" required />
+        <label>Expense Title</label>
+        <input class="input" type="text" id="eTitle" value="${esc(isNew ? "" : exp.title)}" placeholder="e.g., Water & Refreshments" required />
+      </div>
+      <div class="field-grid-2">
+        <div class="field">
+          <label>Malayalam Label (Optional)</label>
+          <input class="input" type="text" id="eTitleMl" value="${esc(isNew ? "" : exp.titleMl || "")}" placeholder="e.g., വെള്ളം" />
+        </div>
+        <div class="field">
+          <label>Category</label>
+          <select class="select" id="eCategory">
+            ${cats.map((c) => `<option value="${c}" ${!isNew && exp.category === c ? "selected" : ""}>${c}</option>`).join("")}
+          </select>
+        </div>
+      </div>
+      <div class="field-grid-2">
+        <div class="field">
+          <label>Qty (എണ്ണം)</label>
+          <input class="input" type="number" min="1" step="1" id="eQty" value="${isNew ? 1 : (exp.qty || 1)}" required />
+        </div>
+        <div class="field">
+          <label>Rate / Unit (₹)</label>
+          <input class="input" type="number" min="0" step="0.01" id="eRate" value="${isNew ? "" : (exp.rate ?? exp.amount)}" placeholder="0.00" />
+        </div>
+      </div>
+      <div class="field-grid-2">
+        <div class="field">
+          <label>Total Amount (₹) / ആകെ തുക</label>
+          <input class="input" type="number" min="0" step="0.01" id="eAmount" value="${isNew ? "" : exp.amount}" required />
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input class="input" type="date" id="eDate" value="${esc(isNew ? new Date().toISOString().slice(0, 10) : exp.date || "")}" />
+        </div>
       </div>
       <div class="field">
-        <label>Malayalam Label (Optional)</label>
-        <input class="input" type="text" id="eTitleMl" placeholder="e.g., വെള്ളം & ലഘുഭക്ഷണം" />
-      </div>
-      <div class="field">
-        <label>Amount (₹)</label>
-        <input class="input" type="number" step="0.01" id="eAmount" required />
+        <label>Note (Optional)</label>
+        <input class="input" type="text" id="eNote" value="${esc(isNew ? "" : exp.note || "")}" placeholder="Optional note..." />
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline" id="mCancel">Cancel</button>
-        <button type="submit" class="btn btn-primary">Add Expense</button>
+        <button type="submit" class="btn btn-primary">${isNew ? "Add Expense" : "Save Expense"}</button>
+      </div>
+    `;
+    modalBackdrop.hidden = false;
+
+    const elQty = document.getElementById("eQty");
+    const elRate = document.getElementById("eRate");
+    const elAmount = document.getElementById("eAmount");
+
+    function syncFromQtyRate() {
+      const q = parseFloat(elQty.value) || 0;
+      const r = parseFloat(elRate.value);
+      if (!isNaN(r) && q > 0) {
+        elAmount.value = +(q * r).toFixed(2);
+      }
+    }
+
+    elQty.addEventListener("input", syncFromQtyRate);
+    elRate.addEventListener("input", syncFromQtyRate);
+    elAmount.addEventListener("input", () => {
+      const q = parseFloat(elQty.value) || 1;
+      const a = parseFloat(elAmount.value) || 0;
+      if (q > 0) elRate.value = +(a / q).toFixed(2);
+    });
+
+    document.getElementById("mCancel").onclick = closeModal;
+    modalForm.onsubmit = (e) => {
+      e.preventDefault();
+      const obj = {
+        id: isNew ? "exp-" + Date.now() : exp.id,
+        title: document.getElementById("eTitle").value.trim(),
+        titleMl: document.getElementById("eTitleMl").value.trim(),
+        category: document.getElementById("eCategory").value,
+        qty: parseInt(elQty.value, 10) || 1,
+        rate: parseFloat(elRate.value) || parseFloat(elAmount.value) || 0,
+        amount: parseFloat(elAmount.value) || 0,
+        date: document.getElementById("eDate").value,
+        note: document.getElementById("eNote").value.trim(),
+      };
+      if (!obj.title || obj.amount <= 0) return;
+      if (isNew) state.expenses.push(obj);
+      else Object.assign(exp, obj);
+      saveState();
+      closeModal();
+      renderAll();
+      showToast(isNew ? "Expense added" : "Expense updated");
+    };
+  }
+
+  function openAddCustomActionModal() {
+    modalTitle.textContent = "Add Pending Action / പുതിയ ടാസ്ക്";
+    modalForm.innerHTML = `
+      <div class="field">
+        <label>Task Title / ചെയ്യാനുള്ള കാര്യം</label>
+        <input class="input" type="text" id="aTitle" placeholder="e.g., Confirm bib printing count" required />
+      </div>
+      <div class="field">
+        <label>Details / Note (Optional)</label>
+        <input class="input" type="text" id="aNote" placeholder="Optional details..." />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="mCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Action</button>
       </div>
     `;
     modalBackdrop.hidden = false;
     document.getElementById("mCancel").onclick = closeModal;
     modalForm.onsubmit = (e) => {
       e.preventDefault();
-      const title = document.getElementById("eTitle").value.trim();
-      const titleMl = document.getElementById("eTitleMl").value.trim();
-      const amount = parseFloat(document.getElementById("eAmount").value) || 0;
-      if (!title || amount <= 0) return;
-      state.expenses.push({
-        id: "exp-" + Date.now(),
-        title,
-        titleMl,
-        amount,
-        date: new Date().toISOString().slice(0, 10),
-        note: "",
-      });
+      const title = document.getElementById("aTitle").value.trim();
+      const note = document.getElementById("aNote").value.trim();
+      if (!title) return;
+      state.customActions.push({ id: "act-" + Date.now(), title, note, done: false });
       saveState();
       closeModal();
       renderAll();
-      showToast("Expense added");
+      showToast("Action added");
     };
   }
 

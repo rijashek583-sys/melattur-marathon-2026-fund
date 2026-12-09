@@ -648,6 +648,38 @@ html, body {
 
 .data-table tbody tr:hover { background: #f8fafc; }
 
+.data-table tfoot td {
+  background: var(--navy);
+  color: #fff;
+  font-weight: 800;
+  border-bottom: none;
+}
+
+.mobile-nav-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.field-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.calc-preview {
+  background: var(--blue-soft);
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+}
+
+.calc-preview strong {
+  color: var(--blue);
+}
+
 .team-note-sub {
   display: block;
   font-size: 0.74rem;
