@@ -97,33 +97,82 @@ module.exports = async (req, res) => {
     let lastStatus = 500;
     let lastErr = "";
 
-    for (const model of OPENAI_MODELS) {
-      const openaiRes = await callOpenAI(model, apiKey, messages);
-      if (openaiRes.ok) {
-        const data = await openaiRes.json();
-        const rawText = data?.choices?.[0]?.message?.content || "{}";
-        let parsed;
-        try {
-          parsed = JSON.parse(rawText);
-        } catch {
-          parsed = { reply: rawText, actions: [] };
+    if (apiKey) {
+      for (const model of OPENAI_MODELS) {
+        const openaiRes = await callOpenAI(model, apiKey, messages);
+        if (openaiRes.ok) {
+          const data = await openaiRes.json();
+          const rawText = data?.choices?.[0]?.message?.content || "{}";
+          let parsed;
+          try {
+            parsed = JSON.parse(rawText);
+          } catch {
+            parsed = { reply: rawText, actions: [] };
+          }
+          return res.status(200).json({
+            reply: parsed.reply || "Done!",
+            actions: Array.isArray(parsed.actions) ? parsed.actions : [],
+            model,
+            provider: "openai",
+          });
         }
-        return res.status(200).json({
-          reply: parsed.reply || "Done!",
-          actions: Array.isArray(parsed.actions) ? parsed.actions : [],
-          model,
-        });
-      }
 
-      lastStatus = openaiRes.status;
-      lastErr = await openaiRes.text();
-      if (![404, 429, 500, 503].includes(lastStatus)) {
-        break;
+        lastStatus = openaiRes.status;
+        lastErr = await openaiRes.text();
+        if (![404, 429, 500, 503].includes(lastStatus)) {
+          break;
+        }
+      }
+    }
+
+    // Automatic fallback to Gemini if OpenAI key is missing or out of quota/busy
+    const geminiKey = process.env.GEMINI_API_KEY;
+    if (geminiKey) {
+      const geminiModels = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+      const geminiContents = [
+        ...history.map((h) => ({
+          role: h.role === "assistant" ? "model" : "user",
+          parts: [{ text: String(h.text || "") }],
+        })),
+        {
+          role: "user",
+          parts: [{ text: `CURRENT APP STATE:\n${JSON.stringify(context)}\n\nUSER MESSAGE:\n${message}` }],
+        },
+      ];
+      for (const gModel of geminiModels) {
+        const gRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+              contents: geminiContents,
+              generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
+            }),
+          }
+        );
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          const rawText = gData?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+          let parsed;
+          try {
+            parsed = JSON.parse(rawText);
+          } catch {
+            parsed = { reply: rawText, actions: [] };
+          }
+          return res.status(200).json({
+            reply: parsed.reply || "Done!",
+            actions: Array.isArray(parsed.actions) ? parsed.actions : [],
+            model: gModel,
+            provider: "gemini-fallback",
+          });
+        }
       }
     }
 
     return res.status(502).json({
-      error: `OpenAI API error (${lastStatus}): ${lastErr.slice(0, 200)}`,
+      error: `OpenAI error (${lastStatus}): ${lastErr.slice(0, 200)}`,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Server error" });

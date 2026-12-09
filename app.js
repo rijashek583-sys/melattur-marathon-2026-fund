@@ -1775,7 +1775,7 @@
       if (!res.ok) {
         const fallback = localFallbackReply(msg);
         if (fallback) {
-          appendChatMessage("assistant", `${fallback}\n\n(Instant offline answer — Gemini servers were briefly busy)`);
+          appendChatMessage("assistant", `${fallback}\n\n⚠ (${data.error || "Offline fallback"})`);
         } else {
           appendChatMessage("assistant", `⚠ ${data.error || "AI request failed"}`);
         }
