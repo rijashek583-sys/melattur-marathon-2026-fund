@@ -1,6 +1,7 @@
 // Vercel Serverless Function: OpenAI ChatGPT Assistant for Melattur Marathon 2026
 
 const OPENAI_MODELS = ["gpt-4o-mini", "gpt-4.1-mini"];
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
 
 const SYSTEM_INSTRUCTION = `You are the smart ChatGPT assistant for "MELATTUR MARATHON 2026" Fund, Actions & Expenses Tracker.
 The user speaks Manglish (Malayalam in English letters), Malayalam, or English. Always reply warmly, concisely, and accurately in the same language style the user used (e.g. Manglish/Malayalam if they write Manglish/Malayalam, English if they write English).
@@ -53,6 +54,29 @@ async function callOpenAI(model, apiKey, messages) {
   });
 }
 
+async function callGemini(model, apiKey, history, context, message) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const contents = [
+    ...history.map((h) => ({
+      role: h.role === "assistant" ? "model" : "user",
+      parts: [{ text: String(h.text || "") }],
+    })),
+    {
+      role: "user",
+      parts: [{ text: `CURRENT APP STATE:\n${JSON.stringify(context)}\n\nUSER MESSAGE:\n${message}` }],
+    },
+  ];
+  return fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+      contents,
+      generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
+    }),
+  });
+}
+
 module.exports = async (req, res) => {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -68,7 +92,8 @@ module.exports = async (req, res) => {
     }
 
     const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
+    const geminiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey && !geminiKey) {
       return res.status(400).json({
         error: "OPENAI_API_KEY is not set in Vercel Environment Variables. Add your OpenAI API key and redeploy.",
       });
@@ -125,36 +150,13 @@ module.exports = async (req, res) => {
       }
     }
 
-    // Automatic fallback to Gemini if OpenAI key is missing or out of quota/busy
-    const geminiKey = process.env.GEMINI_API_KEY;
+    // Automatic fallback to Gemini if OpenAI is unavailable or out of quota
     if (geminiKey) {
-      const geminiModels = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
-      const geminiContents = [
-        ...history.map((h) => ({
-          role: h.role === "assistant" ? "model" : "user",
-          parts: [{ text: String(h.text || "") }],
-        })),
-        {
-          role: "user",
-          parts: [{ text: `CURRENT APP STATE:\n${JSON.stringify(context)}\n\nUSER MESSAGE:\n${message}` }],
-        },
-      ];
-      for (const gModel of geminiModels) {
-        const gRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(geminiKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-              contents: geminiContents,
-              generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
-            }),
-          }
-        );
+      for (const gModel of GEMINI_MODELS) {
+        const gRes = await callGemini(gModel, geminiKey, history, context, message);
         if (gRes.ok) {
-          const gData = await gRes.json();
-          const rawText = gData?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+          const data = await gRes.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
           let parsed;
           try {
             parsed = JSON.parse(rawText);
@@ -168,11 +170,16 @@ module.exports = async (req, res) => {
             provider: "gemini-fallback",
           });
         }
+        lastStatus = gRes.status;
+        lastErr = await gRes.text();
+        if (![404, 429, 500, 503].includes(lastStatus)) {
+          break;
+        }
       }
     }
 
     return res.status(502).json({
-      error: `OpenAI error (${lastStatus}): ${lastErr.slice(0, 200)}`,
+      error: `AI API error (${lastStatus}): ${lastErr.slice(0, 200)}`,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Server error" });

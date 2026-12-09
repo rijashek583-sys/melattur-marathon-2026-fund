@@ -1551,6 +1551,10 @@
       return `ഇനി ലഭിക്കാനുള്ള ${dueTeams.length} ടീം ഡ്യൂസ് ഇവയാണ്:\n${lines.join("\n")}`;
     }
 
+    if (q.includes("platform")) {
+      return `ഇപ്പോൾ നൽകാനുള്ള Platform Fee: ₹${fmt(m.platformDue)} (${state.meta.platformFeePaid ? "Paid" : "Unpaid"}).\nTotal Platform Payable (196 runners): ₹${fmt(m.totalPlatformPayable)}.`;
+    }
+
     if (q.includes("cash") || q.includes("balance") || q.includes("kayyil") || q.includes("ethra")) {
       return `• Total Received: ₹${fmt(m.totalReceived)}\n• Total Expenses: ₹${fmt(m.totalExpenses)}\n• Current Cash Balance: ₹${fmt(m.currentCashBalance)}\n• Platform Fee Due: ₹${fmt(m.platformDue)}\n• Final Net Balance: ₹${fmt(m.finalBalance)}\n• Balance after Alanallur: ₹${fmt(m.balanceAfterAlanallur)}`;
     }
@@ -1775,7 +1779,7 @@
       if (!res.ok) {
         const fallback = localFallbackReply(msg);
         if (fallback) {
-          appendChatMessage("assistant", `${fallback}\n\n⚠ (${data.error || "Offline fallback"})`);
+          appendChatMessage("assistant", fallback);
         } else {
           appendChatMessage("assistant", `⚠ ${data.error || "AI request failed"}`);
         }
