@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Melattur Marathon 2026 — Fund & Action Tracker</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">MM26</div>
+          <div>
+            <h1>MELATTUR MARATHON 2026</h1>
+            <p class="subtitle">Fund &amp; Action Tracker • <span class="ml">കണക്കും ചെയ്യാനുള്ള കാര്യങ്ങളും</span></p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnExport" title="Export backup JSON">
+            <span class="icon">⬇</span> Backup / Export
+          </button>
+          <label class="btn btn-ghost btn-sm upload-label" title="Import backup JSON">
+            <span class="icon">⬆</span> Restore / Import
+            <input type="file" id="inputImport" accept=".json,application/json" hidden />
+          </label>
+          <button type="button" class="btn btn-danger-ghost btn-sm" id="btnReset" title="Reset to original Excel &amp; PDF data">
+            ↺ Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation Tabs -->
+      <nav class="desktop-nav" aria-label="Primary Navigation">
+        <button type="button" class="nav-tab active" data-tab="overview">
+          Overview <span class="ml-sub">ഡാഷ്‌ബോർഡ്</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="funds">
+          Teams &amp; Funds <span class="ml-sub">ഫണ്ട് &amp; ടീമുകൾ</span>
+          <span class="badge badge-amber" id="badgeFunds">2</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="corrections">
+          Corrections <span class="ml-sub">തിരുത്തലുകൾ</span>
+          <span class="badge badge-rose" id="badgeCorrections">5</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="wandoor">
+          Wandoor 32 <span class="ml-sub">വണ്ടൂർ ബാച്ച്</span>
+          <span class="badge badge-blue" id="badgeWandoor">32</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- TAB 1: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel active">
+        <!-- KPI Cards -->
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <!-- Two Column Layout on Desktop -->
+        <div class="overview-grid">
+          <!-- Account Settlement Card -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Account Settlement</h2>
+                <p class="ml-caption">അക്കൗണ്ട് സെറ്റിൽമെന്റ് വിവരങ്ങൾ</p>
+              </div>
+              <label class="toggle-chip" title="Toggle if platform fee has been paid">
+                <input type="checkbox" id="chkPlatformPaid" />
+                <span>Platform Fee Paid</span>
+              </label>
+            </div>
+            <div class="settlement-list" id="settlementList"></div>
+          </div>
+
+          <!-- Right Column: Wandoor Pending Batch + Urgent Actions -->
+          <div class="stack">
+            <!-- Wandoor Runners Separate Pending Batch Card -->
+            <div class="card card-accent-blue">
+              <div class="card-header">
+                <div>
+                  <span class="pill pill-blue">Pending Batch • പുതിയ ബാച്ച്</span>
+                  <h2 style="margin-top:6px;">Wandoor Runners (32)</h2>
+                  <p class="ml-caption">32 × ₹300 = ₹9,600 • Platform fee: ₹0</p>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" id="btnToggleWandoorPaid">
+                  Mark Paid
+                </button>
+              </div>
+              <p class="note-text">
+                Payment not confirmed. Source row 6 (Santhoshkumar T) excluded. Check duplicates before importing.
+              </p>
+              <div class="switch-row">
+                <div>
+                  <strong>Include ₹9,600 in Projected Balance</strong>
+                  <div class="ml-caption">പ്രൊജക്റ്റ് ചെയ്ത ബാലൻസിൽ ₹9,600 ഉൾപ്പെടുത്തുക</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="chkIncludeWandoor" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <div class="batch-stats" id="wandoorMiniStats"></div>
+            </div>
+
+            <!-- Urgent Attention / Next Actions -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Pending Action Items</h2>
+                  <p class="ml-caption">ഇനി ചെയ്യാനുള്ള പ്രധാന കാര്യങ്ങൾ</p>
+                </div>
+              </div>
+              <div class="action-summary-list" id="urgentActionsList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: TEAMS & FUNDS -->
+      <section id="tab-funds" class="tab-panel">
+        <div class="section-toolbar">
+          <div>
+            <h2>Team-wise Fund Tracker <span class="ml-inline">• ടീം തിരിച്ചുള്ള കണക്ക്</span></h2>
+            <p class="muted">Entry fee: ₹300 + Platform fee: ₹28.32 (₹328.32/runner)</p>
+          </div>
+          <div class="toolbar-controls">
+            <input type="search" id="teamSearch" class="input" placeholder="Search team / ടീം തിരയുക..." />
+            <select id="teamStatusFilter" class="select">
+              <option value="all">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Verify shortfall">Verify Shortfall</option>
+              <option value="Received">Received</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Totals Strip -->
+        <div class="totals-strip" id="teamTotalsStrip"></div>
+
+        <!-- Desktop Table -->
+        <div class="card table-card desktop-only">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Team / <span class="ml-th">ടീം</span></th>
+                  <th class="num">Runners</th>
+                  <th class="num">Free</th>
+                  <th class="num">Expected (₹)</th>
+                  <th class="num">Received (₹)</th>
+                  <th class="num">Shortfall (₹)</th>
+                  <th class="num">Platform (₹)</th>
+                  <th class="num">Net Fund (₹)</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="teamsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Mobile Cards -->
+        <div class="mobile-only card-list" id="teamsMobileList"></div>
+
+        <!-- Expenses Section -->
+        <div class="card" style="margin-top: 20px;">
+          <div class="card-header">
+            <div>
+              <h2>Expenses &amp; Payouts <span class="ml-inline">• ചെലവുകൾ</span></h2>
+              <p class="ml-caption">മാഷ്, മെഡൽ, മറ്റ് ചെലവുകൾ</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btnAddExpense">+ Add Expense</button>
+          </div>
+          <div id="expensesList" class="expenses-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: REGISTRATION CORRECTIONS -->
+      <section id="tab-corrections" class="tab-panel">
+        <div class="section-toolbar">
+          <div>
+            <h2>Registration Corrections <span class="ml-inline">• രജിസ്ട്രേഷൻ തിരുത്തലുകൾ</span></h2>
+            <p class="muted">5 corrections from Melattur.pdf — mark done once updated on registration portal.</p>
+          </div>
+          <div class="progress-pill" id="correctionsProgress">0 / 5 Done</div>
+        </div>
+        <div class="corrections-grid" id="correctionsList"></div>
+      </section>
+
+      <!-- TAB 4: WANDOOR 32 ADDITIONAL REGISTRATIONS -->
+      <section id="tab-wandoor" class="tab-panel">
+        <div class="section-toolbar">
+          <div>
+            <h2>Wandoor Runners — 32 Additional <span class="ml-inline">• വണ്ടൂർ അധിക രജിസ്ട്രേഷൻ</span></h2>
+            <p class="muted">32 × ₹300 = ₹9,600 (No platform fee). Source row 6 (Santhoshkumar T) excluded.</p>
+          </div>
+          <div class="toolbar-controls">
+            <input type="search" id="wandoorSearch" class="input" placeholder="Search name, phone, email..." />
+            <select id="wandoorFilter" class="select">
+              <option value="all">All (32)</option>
+              <option value="flagged">Needs Verify (3)</option>
+              <option value="unverified">Not Verified</option>
+              <option value="unimported">Pending Import</option>
+              <option value="imported">Imported</option>
+            </select>
+            <select id="wandoorRaceFilter" class="select">
+              <option value="all">All Races</option>
+              <option value="5 Km">5 Km</option>
+              <option value="10 Km">10 Km</option>
+              <option value="21 Km">21 Km</option>
+              <option value="5 Km KIDS">5 Km KIDS</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Flagged Alert Banner -->
+        <div class="alert-banner" id="wandoorAlertBanner">
+          <strong>⚠ Verify before import / ഇറക്കുമതി ചെയ്യുന്നതിന് മുമ്പ് പരിശോധിക്കുക:</strong>
+          <span>Mohanadas M V (21 KM) • Abid (Jersey size 27) • Hadi O K (Jersey size 8-9 Years) • Check duplicates!</span>
+        </div>
+
+        <div class="wandoor-grid" id="wandoorList"></div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-nav" aria-label="Mobile Navigation">
+      <button type="button" class="mobile-tab active" data-tab="overview">
+        <span class="m-icon">📊</span>
+        <span class="m-label">Overview</span>
+      </button>
+      <button type="button" class="mobile-tab" data-tab="funds">
+        <span class="m-icon">💰</span>
+        <span class="m-label">Funds</span>
+      </button>
+      <button type="button" class="mobile-tab" data-tab="corrections">
+        <span class="m-icon">✏️</span>
+        <span class="m-label">Fixes</span>
+        <span class="m-badge" id="mBadgeCorrections">5</span>
+      </button>
+      <button type="button" class="mobile-tab" data-tab="wandoor">
+        <span class="m-icon">🏃</span>
+        <span class="m-label">Wandoor</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal for Editing Team / Adding Expense / Editing Runner -->
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h3 id="modalTitle">Edit</h3>
+        <button type="button" class="btn-close" id="modalClose" aria-label="Close">✕</button>
+      </div>
+      <form id="modalForm" class="modal-body"></form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
