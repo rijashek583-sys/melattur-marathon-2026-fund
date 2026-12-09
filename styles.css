@@ -895,6 +895,81 @@ html, body {
   .ai-fab { bottom: 24px; right: 24px; }
 }
 
+/* Compact More Menu */
+.more-menu-wrap {
+  position: relative;
+}
+
+.more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 215px;
+  background: #fff;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+  padding: 6px;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.more-menu[hidden] { display: none; }
+
+.more-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.more-item:hover { background: var(--surface-alt); }
+.more-item.danger { color: var(--rose); }
+.more-divider { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+
+/* Sub-tabs inside Pending Actions */
+.subtab-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.subtab-btn {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text-muted);
+  padding: 9px 14px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.subtab-btn.active {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+
+.subtab-panel { display: none; }
+.subtab-panel.active { display: block; }
+
 .team-note-sub {
   display: block;
   font-size: 0.74rem;

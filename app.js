@@ -21,9 +21,6 @@
   const teamsMobileList = document.getElementById("teamsMobileList");
   const settlementList = document.getElementById("settlementList");
   const chkPlatformPaid = document.getElementById("chkPlatformPaid");
-  const chkIncludeWandoor = document.getElementById("chkIncludeWandoor");
-  const btnToggleWandoorPaid = document.getElementById("btnToggleWandoorPaid");
-  const wandoorMiniStats = document.getElementById("wandoorMiniStats");
 
   // Section 2: Actions
   const actionsSummaryStrip = document.getElementById("actionsSummaryStrip");
@@ -333,21 +330,14 @@
       .join("");
 
     chkPlatformPaid.checked = !!state.meta.platformFeePaid;
-    chkIncludeWandoor.checked = !!state.meta.includeWandoorInProjection;
-
-    if (state.meta.wandoorBatchPaid) {
-      btnToggleWandoorPaid.textContent = "✓ Paid (₹9,600)";
-      btnToggleWandoorPaid.className = "btn btn-sm btn-emerald";
-    } else {
-      btnToggleWandoorPaid.textContent = "Mark Paid";
-      btnToggleWandoorPaid.className = "btn btn-sm btn-primary";
-    }
+    const totalPendingReceivables = Math.max(0, m.totalShortfall);
+    const projectedFullBalance = m.finalBalance + totalPendingReceivables;
 
     settlementList.innerHTML = `
       <div class="settlement-row">
         <div class="settlement-label">
-          Total Received (Teams${state.meta.wandoorBatchPaid ? " + Wandoor" : ""})
-          <small>ലഭിച്ച ആകെ തുക</small>
+          Total Received
+          <small>ഇതുവരെ ലഭിച്ച ആകെ തുക</small>
         </div>
         <div class="settlement-val">₹${fmt(m.totalReceived)}</div>
       </div>
@@ -374,33 +364,25 @@
       </div>
       <div class="settlement-row highlight">
         <div class="settlement-label">
-          Final Balance
+          Final Net Balance
           <small>അന്തിമ ബാലൻസ്</small>
         </div>
         <div class="settlement-val">₹${fmt(m.finalBalance)}</div>
       </div>
       <div class="settlement-row warn">
         <div class="settlement-label">
-          Sanshou Alanallur Pending
-          <small>അലനല്ലൂർ ടീം നൽകാനുള്ളത് (17 runners)</small>
+          Total Pending Receivables
+          <small>ടീമുകളിൽ നിന്ന് ഇനി ലഭിക്കാനുള്ള ആകെ തുക</small>
         </div>
-        <div class="settlement-val">+ ₹${fmt(m.alanallurPending)}</div>
+        <div class="settlement-val">+ ₹${fmt(totalPendingReceivables)}</div>
       </div>
       <div class="settlement-row projected">
         <div class="settlement-label">
-          Balance After Alanallur${m.wandoorProjAdd > 0 ? " + Wandoor (₹9,600)" : ""}
-          <small>പ്രതീക്ഷിക്കുന്ന ആകെ ബാലൻസ്</small>
+          Projected Full Balance (After All Receivables)
+          <small>മുഴുവൻ തുകയും ലഭിച്ചാൽ പ്രതീക്ഷിക്കുന്ന ബാലൻസ്</small>
         </div>
-        <div class="settlement-val" style="color: var(--blue);">₹${fmt(m.projectedBalance)}</div>
+        <div class="settlement-val" style="color: var(--blue);">₹${fmt(projectedFullBalance)}</div>
       </div>
-    `;
-
-    const verifiedCount = state.wandoorBatch.runners.filter((r) => r.verified).length;
-    const importedCount = state.wandoorBatch.runners.filter((r) => r.imported).length;
-    wandoorMiniStats.innerHTML = `
-      <div class="mini-stat"><strong>32</strong><span>Runners</span></div>
-      <div class="mini-stat"><strong>${verifiedCount}/32</strong><span>Verified</span></div>
-      <div class="mini-stat"><strong>${importedCount}/32</strong><span>Imported</span></div>
     `;
   }
 
@@ -684,17 +666,34 @@
     showToast(state.meta.platformFeePaid ? "Platform fee marked Paid" : "Platform fee marked Unpaid");
   });
 
-  chkIncludeWandoor.addEventListener("change", () => {
-    state.meta.includeWandoorInProjection = chkIncludeWandoor.checked;
-    saveState();
-    renderAll();
-  });
+  // Compact More Menu & Actions Sub-tabs
+  const btnMoreMenu = document.getElementById("btnMoreMenu");
+  const moreMenu = document.getElementById("moreMenu");
+  if (btnMoreMenu && moreMenu) {
+    btnMoreMenu.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = moreMenu.hidden;
+      moreMenu.hidden = !open;
+      btnMoreMenu.setAttribute("aria-expanded", String(open));
+    });
+    moreMenu.addEventListener("click", () => {
+      moreMenu.hidden = true;
+      btnMoreMenu.setAttribute("aria-expanded", "false");
+    });
+    document.addEventListener("click", (e) => {
+      if (!moreMenu.hidden && !e.target.closest(".more-menu-wrap")) {
+        moreMenu.hidden = true;
+        btnMoreMenu.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
 
-  btnToggleWandoorPaid.addEventListener("click", () => {
-    state.meta.wandoorBatchPaid = !state.meta.wandoorBatchPaid;
-    saveState();
-    renderAll();
-    showToast(state.meta.wandoorBatchPaid ? "Wandoor ₹9,600 added to Received!" : "Wandoor payment marked unconfirmed");
+  document.querySelectorAll(".subtab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.subtab;
+      document.querySelectorAll(".subtab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".subtab-panel").forEach((p) => p.classList.toggle("active", p.id === `subtab-${target}`));
+    });
   });
 
   // Delegated clicks for Edit Team / Expenses / Actions

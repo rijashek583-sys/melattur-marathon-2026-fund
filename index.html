@@ -32,22 +32,23 @@
           <button type="button" class="btn btn-ghost btn-sm" id="btnLock" title="Lock app">
             🔒 Lock
           </button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnExcel" title="Download updated Excel (CSV)">
-            📊 Excel
-          </button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnPdf" title="Download updated PDF report">
-            📄 PDF
-          </button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnExport" title="Export backup JSON">
-            ⬇ Backup
-          </button>
-          <label class="btn btn-ghost btn-sm upload-label" title="Import backup JSON">
-            ⬆ Restore
-            <input type="file" id="inputImport" accept=".json,application/json" hidden />
-          </label>
-          <button type="button" class="btn btn-danger-ghost btn-sm" id="btnReset" title="Reset to original Excel &amp; PDF data">
-            ↺ Reset
-          </button>
+          <div class="more-menu-wrap">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnMoreMenu" aria-haspopup="true" aria-expanded="false">
+              ⋮ Export / More
+            </button>
+            <div class="more-menu" id="moreMenu" hidden>
+              <button type="button" class="more-item" id="btnExcel">📊 Download Excel (CSV)</button>
+              <button type="button" class="more-item" id="btnPdf">📄 Download PDF Report</button>
+              <hr class="more-divider" />
+              <button type="button" class="more-item" id="btnExport">⬇ Backup JSON</button>
+              <label class="more-item upload-label">
+                ⬆ Restore JSON
+                <input type="file" id="inputImport" accept=".json,application/json" hidden />
+              </label>
+              <hr class="more-divider" />
+              <button type="button" class="more-item danger" id="btnReset">↺ Reset to Original</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -120,48 +121,19 @@
         <!-- Mobile Team Cards -->
         <div class="mobile-only card-list" id="teamsMobileList"></div>
 
-        <!-- Account Settlement & Wandoor Batch -->
-        <div class="overview-grid" style="margin-top: 18px;">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h2>Account Settlement</h2>
-                <p class="ml-caption">അക്കൗണ്ട് സെറ്റിൽമെന്റ് കണക്ക്</p>
-              </div>
-              <label class="toggle-chip" title="Toggle if platform fee has been paid">
-                <input type="checkbox" id="chkPlatformPaid" />
-                <span>Platform Fee Paid</span>
-              </label>
+        <!-- Account Settlement -->
+        <div class="card" style="margin-top: 18px;">
+          <div class="card-header">
+            <div>
+              <h2>Account Settlement</h2>
+              <p class="ml-caption">അക്കൗണ്ട് സെറ്റിൽമെന്റ് കണക്ക്</p>
             </div>
-            <div class="settlement-list" id="settlementList"></div>
+            <label class="toggle-chip" title="Toggle if platform fee has been paid">
+              <input type="checkbox" id="chkPlatformPaid" />
+              <span>Platform Fee Paid</span>
+            </label>
           </div>
-
-          <div class="card card-accent-blue">
-            <div class="card-header">
-              <div>
-                <span class="pill pill-blue">Pending Batch • പുതിയ ബാച്ച്</span>
-                <h2 style="margin-top:6px;">Wandoor Runners (32)</h2>
-                <p class="ml-caption">32 × ₹300 = ₹9,600 • Platform fee: ₹0</p>
-              </div>
-              <button type="button" class="btn btn-sm btn-primary" id="btnToggleWandoorPaid">
-                Mark Paid
-              </button>
-            </div>
-            <p class="note-text">
-              Payment not confirmed. Source row 6 (Santhoshkumar T) excluded. Check duplicates before importing.
-            </p>
-            <div class="switch-row">
-              <div>
-                <strong>Include ₹9,600 in Projected Balance</strong>
-                <div class="ml-caption">പ്രൊജക്റ്റ് ചെയ്ത ബാലൻസിൽ ₹9,600 ഉൾപ്പെടുത്തുക</div>
-              </div>
-              <label class="switch">
-                <input type="checkbox" id="chkIncludeWandoor" />
-                <span class="slider"></span>
-              </label>
-            </div>
-            <div class="batch-stats" id="wandoorMiniStats"></div>
-          </div>
+          <div class="settlement-list" id="settlementList"></div>
         </div>
       </section>
 
@@ -170,95 +142,101 @@
         <div class="section-toolbar">
           <div>
             <h2>Pending Actions <span class="ml-inline">• ഇനി ചെയ്യാനുള്ള കാര്യങ്ങൾ</span></h2>
-            <p class="muted">Team payment follow-ups, 5 PDF registration corrections, custom tasks &amp; Wandoor 32 batch.</p>
+            <p class="muted">Manage team payment follow-ups, registration corrections, custom tasks, and runner lists.</p>
           </div>
           <div class="toolbar-controls">
-            <button type="button" class="btn btn-primary" id="btnAddCustomAction">+ Add Action / പുതിയ ടാസ്ക്</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnAddRunner">+ Add Runner</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnAddCustomAction">+ Add Action</button>
           </div>
         </div>
 
         <!-- Action Summary Strip -->
         <div class="totals-strip" id="actionsSummaryStrip"></div>
 
-        <!-- 2A: Team Payment Follow-ups -->
-        <div class="card" style="margin-bottom: 16px;">
-          <div class="card-header">
-            <div>
-              <h2>Team Payment / Shortfall Follow-ups</h2>
-              <p class="ml-caption">ടീമുകളിൽ നിന്ന് ഇനി കിട്ടാനുള്ളതും ചെക്ക് ചെയ്യാനുള്ളതും</p>
-            </div>
-          </div>
-          <div class="action-summary-list" id="teamFollowupsList"></div>
+        <!-- Clean Sub-tabs -->
+        <div class="subtab-bar" role="tablist">
+          <button type="button" class="subtab-btn active" data-subtab="tasks">
+            Tasks &amp; Corrections <span class="ml-sub">• ടാസ്ക്കുകൾ &amp; തിരുത്തലുകൾ</span>
+          </button>
+          <button type="button" class="subtab-btn" data-subtab="runners">
+            Registrations &amp; Runners <span class="ml-sub">• റണ്ണേഴ്‌സ് ലിസ്റ്റ്</span>
+          </button>
         </div>
 
-        <!-- 2B: Newly Added Runners (via AI Chat or Manual) -->
-        <div class="card" style="margin-bottom: 16px;">
-          <div class="card-header">
-            <div>
-              <h2>Added / New Runners</h2>
-              <p class="ml-caption">പുതുതായി ചേർത്ത റണ്ണേഴ്‌സ് (AI Chat വഴിയോ അല്ലാതെയോ)</p>
+        <!-- Sub-tab 1: Tasks & Corrections -->
+        <div id="subtab-tasks" class="subtab-panel active">
+          <div class="card" style="margin-bottom: 16px;">
+            <div class="card-header">
+              <div>
+                <h2>Team Payment / Shortfall Follow-ups</h2>
+                <p class="ml-caption">ടീമുകളിൽ നിന്ന് ഇനി കിട്ടാനുള്ളതും ചെക്ക് ചെയ്യാനുള്ളതും</p>
+              </div>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="btnAddRunner">+ Add Runner</button>
+            <div class="action-summary-list" id="teamFollowupsList"></div>
           </div>
-          <div class="action-summary-list" id="addedRunnersList"></div>
+
+          <div class="card" style="margin-bottom: 16px;">
+            <div class="card-header">
+              <div>
+                <h2>Custom Action Checklist</h2>
+                <p class="ml-caption">നിങ്ങൾ ചേർത്ത മറ്റ് കാര്യങ്ങൾ</p>
+              </div>
+            </div>
+            <div class="action-summary-list" id="customActionsList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Registration Corrections (5)</h2>
+                <p class="ml-caption">രജിസ്ട്രേഷൻ തിരുത്തലുകൾ</p>
+              </div>
+              <div class="progress-pill" id="correctionsProgress">0 / 5 Done</div>
+            </div>
+            <div class="corrections-grid" id="correctionsList"></div>
+          </div>
         </div>
 
-        <!-- 2C: Custom Action Items -->
-        <div class="card" style="margin-bottom: 16px;">
-          <div class="card-header">
-            <div>
-              <h2>Custom Action Checklist</h2>
-              <p class="ml-caption">നിങ്ങൾ ചേർത്ത മറ്റ് കാര്യങ്ങൾ</p>
+        <!-- Sub-tab 2: Registrations & Runners -->
+        <div id="subtab-runners" class="subtab-panel">
+          <div class="card" style="margin-bottom: 16px;">
+            <div class="card-header">
+              <div>
+                <h2>Added / New Runners</h2>
+                <p class="ml-caption">പുതുതായി ചേർത്ത റണ്ണേഴ്‌സ്</p>
+              </div>
             </div>
+            <div class="action-summary-list" id="addedRunnersList"></div>
           </div>
-          <div class="action-summary-list" id="customActionsList"></div>
-        </div>
 
-        <!-- 2C: 5 Registration Corrections from PDF -->
-        <div class="card" style="margin-bottom: 16px;">
-          <div class="card-header">
-            <div>
-              <h2>Registration Corrections (5)</h2>
-              <p class="ml-caption">Melattur.pdf-ലെ രജിസ്ട്രേഷൻ തിരുത്തലുകൾ</p>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Additional Batch Registrations (32)</h2>
+                <p class="ml-caption">സെർച്ച്, ഫിൽട്ടർ &amp; വെരിഫിക്കേഷൻ</p>
+              </div>
             </div>
-            <div class="progress-pill" id="correctionsProgress">0 / 5 Done</div>
-          </div>
-          <div class="corrections-grid" id="correctionsList"></div>
-        </div>
 
-        <!-- 2D: Wandoor 32 Additional Registrations -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2>Wandoor Runners — 32 Additional Registrations</h2>
-              <p class="ml-caption">32 × ₹300 = ₹9,600 (No platform fee). Source row 6 (Santhoshkumar T) excluded.</p>
+            <div class="toolbar-controls" style="margin-bottom: 12px;">
+              <input type="search" id="wandoorSearch" class="input" placeholder="Search name, phone, email..." />
+              <select id="wandoorFilter" class="select">
+                <option value="all">All (32)</option>
+                <option value="flagged">Needs Verify (3)</option>
+                <option value="unverified">Not Verified</option>
+                <option value="unimported">Pending Import</option>
+                <option value="imported">Imported</option>
+              </select>
+              <select id="wandoorRaceFilter" class="select">
+                <option value="all">All Races</option>
+                <option value="5 Km">5 Km</option>
+                <option value="10 Km">10 Km</option>
+                <option value="21 Km">21 Km</option>
+                <option value="5 Km KIDS">5 Km KIDS</option>
+              </select>
             </div>
-          </div>
 
-          <div class="toolbar-controls" style="margin-bottom: 12px;">
-            <input type="search" id="wandoorSearch" class="input" placeholder="Search name, phone, email..." />
-            <select id="wandoorFilter" class="select">
-              <option value="all">All (32)</option>
-              <option value="flagged">Needs Verify (3)</option>
-              <option value="unverified">Not Verified</option>
-              <option value="unimported">Pending Import</option>
-              <option value="imported">Imported</option>
-            </select>
-            <select id="wandoorRaceFilter" class="select">
-              <option value="all">All Races</option>
-              <option value="5 Km">5 Km</option>
-              <option value="10 Km">10 Km</option>
-              <option value="21 Km">21 Km</option>
-              <option value="5 Km KIDS">5 Km KIDS</option>
-            </select>
+            <div class="wandoor-grid" id="wandoorList"></div>
           </div>
-
-          <div class="alert-banner" id="wandoorAlertBanner">
-            <strong>⚠ Verify before import / ഇറക്കുമതി ചെയ്യുന്നതിന് മുമ്പ് പരിശോധിക്കുക:</strong>
-            <span>Mohanadas M V (21 KM) • Abid (Jersey size 27) • Hadi O K (Jersey size 8-9 Years) • Check duplicates!</span>
-          </div>
-
-          <div class="wandoor-grid" id="wandoorList"></div>
         </div>
       </section>
 
