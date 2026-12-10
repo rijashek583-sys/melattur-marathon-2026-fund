@@ -4,13 +4,14 @@ const Race = require("../lib/race");
 const { requireAuth } = require("./_lib/security");
 const raceDb = require("./_lib/race-db");
 
-function sanitizeRunnerInput(raw, existingIds = {}) {
+function sanitizeRunnerInput(raw, existingIds = {}, configuredCategories = Race.DEFAULT_CATEGORIES) {
   const name = Race.sanitizeText(raw.name, 140);
   const phone = Race.sanitizeText(raw.phone, 30);
   const altPhone = Race.sanitizeText(raw.altPhone, 30);
   const dob = Race.parseDateValue(raw.dob);
   const gender = Race.sanitizeText(raw.gender, 20);
-  const category = Race.sanitizeText(raw.category || "Uncategorized", 80);
+  const catNorm = Race.normalizeCategory(raw.category, configuredCategories);
+  const category = catNorm.canonical || "Uncategorized";
   const team = Race.sanitizeText(raw.team, 120);
   const registrationId = Race.sanitizeText(raw.registrationId, 80);
   const ticketId = Race.sanitizeText(raw.ticketId, 80);
@@ -37,6 +38,7 @@ function sanitizeRunnerInput(raw, existingIds = {}) {
   }
 
   const warnings = [];
+  if (catNorm.flagged) warnings.push(catNorm.reason);
   if (jerseyObj.flagged) warnings.push(jerseyObj.reason);
   const phoneCheck = Race.normalizePhone(phone);
   if (phone && !phoneCheck.valid) warnings.push(phoneCheck.reason);
@@ -50,6 +52,8 @@ function sanitizeRunnerInput(raw, existingIds = {}) {
     dob,
     gender,
     category,
+    categoryRaw: catNorm.raw,
+    categoryFlagged: catNorm.flagged,
     jerseySize: jerseyObj.size,
     jerseyRaw: jerseyObj.raw,
     jerseyFlagged: jerseyObj.flagged,
@@ -184,7 +188,7 @@ module.exports = async (req, res) => {
       const importedRunners = [];
 
       rows.forEach((raw, idx) => {
-        const clean = sanitizeRunnerInput(raw, { tickets: existingTickets, regs: existingRegs });
+        const clean = sanitizeRunnerInput(raw, { tickets: existingTickets, regs: existingRegs }, raceState.settings.categoryOrder);
         if (!clean.name) return;
         if (clean.ticketId) existingTickets.add(clean.ticketId);
         if (clean.registrationId) existingRegs.add(clean.registrationId);
@@ -195,10 +199,7 @@ module.exports = async (req, res) => {
           raceState.settings.nextBibNumber += 1;
         }
 
-        if (clean.category && !raceState.settings.categoryOrder.includes(clean.category)) {
-          raceState.settings.categoryOrder.push(clean.category);
-        }
-
+        // Only allow known/configured categories in categoryOrder; unknown categories remain flagged for manual mapping
         importedRunners.push({
           id: `run-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
           batchId,
@@ -299,7 +300,7 @@ module.exports = async (req, res) => {
     } else if (op === "add_runner") {
       const existingTickets = new Set(raceState.runners.map((r) => r.ticketId).filter(Boolean));
       const existingRegs = new Set(raceState.runners.map((r) => r.registrationId).filter(Boolean));
-      const clean = sanitizeRunnerInput(body.runner || body, { tickets: existingTickets, regs: existingRegs });
+      const clean = sanitizeRunnerInput(body.runner || body, { tickets: existingTickets, regs: existingRegs }, raceState.settings.categoryOrder);
       if (!clean.name) return res.status(400).json({ ok: false, error: "Runner name is required" });
       if (clean.ticketId && existingTickets.has(clean.ticketId)) {
         return res.status(409).json({ ok: false, error: `Duplicate Ticket ID: ${clean.ticketId}` });
@@ -312,9 +313,6 @@ module.exports = async (req, res) => {
       if (raceState.settings.bibLocked) {
         bibNumber = Race.formatBib(raceState.settings.nextBibNumber);
         raceState.settings.nextBibNumber += 1;
-      }
-      if (clean.category && !raceState.settings.categoryOrder.includes(clean.category)) {
-        raceState.settings.categoryOrder.push(clean.category);
       }
       const runner = {
         id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -336,7 +334,7 @@ module.exports = async (req, res) => {
 
       const existingTickets = new Set(raceState.runners.filter((r) => r.id !== runner.id).map((r) => r.ticketId).filter(Boolean));
       const existingRegs = new Set(raceState.runners.filter((r) => r.id !== runner.id).map((r) => r.registrationId).filter(Boolean));
-      const clean = sanitizeRunnerInput(body.runner || body, { tickets: existingTickets, regs: existingRegs });
+      const clean = sanitizeRunnerInput(body.runner || body, { tickets: existingTickets, regs: existingRegs }, raceState.settings.categoryOrder);
       if (!clean.name) return res.status(400).json({ ok: false, error: "Runner name is required" });
       if (clean.ticketId && existingTickets.has(clean.ticketId)) {
         return res.status(409).json({ ok: false, error: `Duplicate Ticket ID: ${clean.ticketId}` });
@@ -361,9 +359,6 @@ module.exports = async (req, res) => {
       });
       if (waChanged && runner.distribution?.whatsappSent?.status === "done") {
         runner.needsResend = true;
-      }
-      if (clean.category && !raceState.settings.categoryOrder.includes(clean.category)) {
-        raceState.settings.categoryOrder.push(clean.category);
       }
       auditEntry = { action: "EDIT_RACE_RUNNER", entityType: "runner", entityId: runner.id, details: { bibNumber: runner.bibNumber, waChanged } };
     } else if (op === "delete_runner") {

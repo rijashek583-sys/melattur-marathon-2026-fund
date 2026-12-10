@@ -26,14 +26,58 @@ function createInitialRaceState() {
   };
 }
 
+function normalizeExistingCategories(raceState) {
+  let changed = false;
+  if (!raceState.settings) raceState.settings = createInitialRaceState().settings;
+
+  const deduped = Race.deduplicateCategoryOrder(raceState.settings.categoryOrder);
+  if (JSON.stringify(deduped) !== JSON.stringify(raceState.settings.categoryOrder)) {
+    raceState.settings.categoryOrder = deduped;
+    changed = true;
+  }
+
+  (raceState.runners || []).forEach((r) => {
+    const norm = Race.normalizeCategory(r.category, deduped);
+    if (norm.known && r.category !== norm.canonical) {
+      r.category = norm.canonical;
+      r.categoryFlagged = false;
+      changed = true;
+    } else if (!norm.known && !r.categoryFlagged) {
+      r.categoryFlagged = true;
+      r.warnings = r.warnings || [];
+      if (!r.warnings.includes(norm.reason)) r.warnings.push(norm.reason);
+      changed = true;
+    }
+  });
+
+  return changed;
+}
+
 async function loadRaceState() {
   if (!db.hasRedis()) {
     if (!memoryRaceState) memoryRaceState = createInitialRaceState();
-    return JSON.parse(JSON.stringify(memoryRaceState));
+    const copy = JSON.parse(JSON.stringify(memoryRaceState));
+    if (normalizeExistingCategories(copy)) {
+      memoryRaceState = JSON.parse(JSON.stringify(copy));
+    }
+    return copy;
   }
   const data = await db.redisGet(RACE_KEY);
   if (data && data.schemaVersion === 1) {
     if (typeof data.version !== "number") data.version = 1;
+    if (normalizeExistingCategories(data)) {
+      await db.redisSet(RACE_KEY, data);
+      await appendRaceAudit({
+        id: `raud-${Date.now()}`,
+        actorRole: "system",
+        actorName: "migration",
+        action: "NORMALIZE_DUPLICATE_CATEGORIES",
+        entityType: "settings",
+        entityId: "categories",
+        details: { categoryOrder: data.settings.categoryOrder },
+        createdAt: new Date().toISOString(),
+      });
+    }
     return data;
   }
   const init = createInitialRaceState();

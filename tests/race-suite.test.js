@@ -209,6 +209,42 @@ async function run() {
   assert.strictEqual(volGet.body.runners[0].phone, undefined);
   assert.strictEqual(volGet.body.runners[0].dob, undefined);
 
+  // 25. Category Normalization & Duplicate Prevention
+  assert.strictEqual(Race.normalizeCategory("10 KM – Open Run").canonical, "10 KM - Open Run");
+  assert.strictEqual(Race.normalizeCategory("10km  open  run").canonical, "10 KM - Open Run");
+  assert.strictEqual(Race.normalizeCategory("5 KM – Men").canonical, "5 KM - Men");
+  assert.strictEqual(Race.normalizeCategory("Women - 5KM").canonical, "5 KM - Women");
+  assert.strictEqual(Race.normalizeCategory("5 Km KIDS").canonical, "Kids - 5 KM");
+  assert.strictEqual(Race.normalizeCategory("5 KM - Veterans (45+)").canonical, "Veterans 45+");
+
+  const unk = Race.normalizeCategory("Ultra 50K");
+  assert.strictEqual(unk.known, false);
+  assert.strictEqual(unk.flagged, true);
+
+  // Importing runners with en-dash & unknown category must NOT duplicate categoryOrder
+  const dupImp = mockRes();
+  await raceHandler({
+    method: "POST",
+    headers: adminHdr,
+    body: {
+      op: "import_batch",
+      filename: "dash_test.xlsx",
+      sheetName: "Sheet1",
+      expectedVersion: delBatch.body.raceState.version,
+      runners: [
+        { name: "EnDash Runner", phone: "9847000011", category: "10 KM – Open Run", jerseySize: 40 },
+        { name: "Unknown Cat Runner", phone: "9847000012", category: "Ultra 50K", jerseySize: 38 },
+      ],
+    },
+  }, dupImp);
+  assert.strictEqual(dupImp.statusCode, 200);
+  assert.strictEqual(dupImp.body.raceState.settings.categoryOrder.length, 5);
+  const enDashRunner = dupImp.body.raceState.runners.find((r) => r.name === "EnDash Runner");
+  const unkRunner = dupImp.body.raceState.runners.find((r) => r.name === "Unknown Cat Runner");
+  assert.strictEqual(enDashRunner.category, "10 KM - Open Run");
+  assert.strictEqual(enDashRunner.categoryFlagged, false);
+  assert.strictEqual(unkRunner.categoryFlagged, true);
+
   console.log("ALL 25-POINT BIB & RACE MANAGEMENT TESTS PASSED!");
 }
 

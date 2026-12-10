@@ -274,7 +274,7 @@
       const matchJer = jer === "all" || (jer === "unmapped" ? !r.jerseySize : String(r.jerseySize) === jer);
       const comp = R.computeRunnerCompletion(r);
       let matchSt = true;
-      if (st === "flagged") matchSt = Boolean(r.jerseyFlagged || (r.warnings && r.warnings.length > 0));
+      if (st === "flagged") matchSt = Boolean(r.jerseyFlagged || r.categoryFlagged || (r.warnings && r.warnings.length > 0));
       else if (st === "complete") matchSt = comp.isComplete;
       else if (st === "pending") matchSt = !comp.isComplete;
       return matchQ && matchCat && matchJer && matchSt;
@@ -311,7 +311,7 @@
         return `
         <tr>
           <td><strong>${app().esc(r.bibNumber || "—")}</strong></td>
-          <td><strong>${app().esc(r.name)}</strong>${r.jerseyFlagged ? `<div class="muted" style="color:var(--red);font-size:0.7rem;">⚠ Jersey: ${app().esc(r.jerseyRaw || "Missing")}</div>` : ""}</td>
+          <td><strong>${app().esc(r.name)}</strong>${r.jerseyFlagged ? `<div class="muted" style="color:var(--red);font-size:0.7rem;">⚠ Jersey: ${app().esc(r.jerseyRaw || "Missing")}</div>` : ""}${r.categoryFlagged ? `<div class="muted" style="color:var(--red);font-size:0.7rem;">⚠ Unknown Category: ${app().esc(r.categoryRaw || r.category)}</div>` : ""}</td>
           <td>${app().esc(r.phone || "—")}</td>
           <td>${app().esc(r.dob || "—")}</td>
           <td>${app().esc(r.gender || "—")}</td>
@@ -485,10 +485,11 @@
     const sortWithin = document.getElementById("bibSortWithin").value;
     const preview = R.generateBibPreview(raceState.runners, cats, 1, sortWithin);
     const flaggedJerseys = raceState.runners.filter((r) => r.jerseyFlagged).length;
+    const flaggedCats = raceState.runners.filter((r) => r.categoryFlagged).length;
     const missingPhones = raceState.runners.filter((r) => !R.normalizePhone(r.phone).valid).length;
 
     document.getElementById("bibRangesPreview").innerHTML = `
-      ${flaggedJerseys > 0 || missingPhones > 0 ? `<div class="list-row" style="border-color:var(--amber);background:var(--amber-bg);"><span>Warnings: ${flaggedJerseys} unmapped jersey sizes • ${missingPhones} invalid/missing phones</span></div>` : ""}
+      ${flaggedJerseys > 0 || flaggedCats > 0 || missingPhones > 0 ? `<div class="list-row" style="border-color:var(--amber);background:var(--amber-bg);"><span>Warnings: ${flaggedCats} unknown categories • ${flaggedJerseys} unmapped jersey sizes • ${missingPhones} invalid/missing phones</span></div>` : ""}
       ${preview.ranges.map((rng) => `
         <div class="list-row">
           <div><strong>${app().esc(rng.category)}</strong><div class="muted">${rng.count} runners</div></div>
