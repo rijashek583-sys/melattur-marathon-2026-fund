@@ -117,6 +117,29 @@
       changed = true;
     }
 
+    if (!target.meta.migratedV3) {
+      const krw = target.teams.find((t) => t.id === "team-4");
+      if (krw && Number(krw.runners) === 0) {
+        krw.runners = 20;
+        krw.free = 0;
+        krw.entryPerPerson = 300;
+        krw.platformPerPerson = 28.32;
+        krw.expected = 6566.4;
+        krw.received = 6567;
+        krw.platformPayable = 566.4;
+        krw.status = "Received";
+        krw.note = "";
+        changed = true;
+      }
+      const pol = target.teams.find((t) => t.id === "team-6");
+      if (pol && pol.note && pol.note.toLowerCase().includes("8 police")) {
+        pol.note = "";
+        changed = true;
+      }
+      target.meta.migratedV3 = true;
+      changed = true;
+    }
+
     return changed;
   }
 
