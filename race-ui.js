@@ -612,7 +612,7 @@
     app().showToast(`WhatsApp opened for ${r.name}`);
   }
 
-  function openRunnerPassModal(runnerId) {
+  async function openRunnerPassModal(runnerId) {
     const r = raceState?.runners.find((x) => x.id === runnerId);
     if (!r) return;
     if (!r.bibNumber) {
@@ -645,7 +645,11 @@
     const canvas = document.getElementById("passPreviewCanvas");
     const verifyUrl = `${location.origin}/verify?t=${encodeURIComponent(r.qrToken || "")}`;
     const eventInfo = raceState.settings?.eventInfo || R.DEFAULT_EVENT_INFO;
-    PassCard.renderToCanvas(canvas, r, eventInfo, verifyUrl, window.qrcode);
+    try {
+      await PassCard.renderToCanvas(canvas, r, eventInfo, verifyUrl, window.qrcode);
+    } catch (err) {
+      app().showToast(err.message || "Could not render runner pass");
+    }
 
     const safeName = String(r.name || "Runner").replace(/[^a-zA-Z0-9_-]/g, "_");
     const filename = `Melattur_Marathon_2026_BIB_${r.bibNumber}_${safeName}.png`;
