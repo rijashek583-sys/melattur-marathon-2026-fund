@@ -125,6 +125,13 @@
   }
 
   async function loadLedgerFromServer() {
+    if (role === "volunteer") {
+      applyRoleUI();
+      headerSyncPill.textContent = "Synced";
+      switchSection("race-kit");
+      if (window.MarathonRaceUI) await window.MarathonRaceUI.load();
+      return;
+    }
     headerSyncPill.textContent = "Loading...";
     const data = await apiFetch("/api/ledger");
     ledger = data.ledger;
@@ -134,13 +141,16 @@
     applyRoleUI();
     headerSyncPill.textContent = "Synced";
     renderAll();
+    if (window.MarathonRaceUI) await window.MarathonRaceUI.load();
   }
 
   function applyRoleUI() {
     const isAdmin = role === "admin";
+    const isVolunteer = role === "volunteer";
     appLayout.classList.toggle("viewer-mode", !isAdmin);
-    headerRolePill.textContent = isAdmin ? "Admin" : "Viewer (Read-Only)";
-    sidebarRoleChip.textContent = `Role: ${isAdmin ? "Admin" : "Read-Only Viewer"}`;
+    appLayout.classList.toggle("volunteer-mode", isVolunteer);
+    headerRolePill.textContent = isAdmin ? "Admin" : isVolunteer ? "Volunteer" : "Viewer (Read-Only)";
+    sidebarRoleChip.textContent = `Role: ${isAdmin ? "Admin" : isVolunteer ? "Volunteer" : "Read-Only Viewer"}`;
     sidebarStorageChip.textContent = `Storage: ${storageMode}`;
   }
 
@@ -206,6 +216,13 @@
     actions: "Pending Actions",
     reports: "Reports",
     settings: "Settings",
+    "race-overview": "Race Overview",
+    "race-excel": "Excel Management",
+    "race-directory": "Runner Directory",
+    "race-bib": "BIB Management",
+    "race-whatsapp": "WhatsApp Distribution",
+    "race-kit": "Race Kit Distribution",
+    "race-reports": "Race Reports",
   };
 
   function switchSection(sec) {
@@ -1236,6 +1253,21 @@
       aiSendBtn.disabled = false;
     }
   });
+
+  // Expose shared bridge for race-ui.js
+  window.MM26App = {
+    apiFetch,
+    showToast,
+    esc,
+    openModal: (title, html, onSubmit) => {
+      modalTitle.textContent = title;
+      modalForm.innerHTML = html;
+      modalBackdrop.hidden = false;
+      modalForm.onsubmit = onSubmit;
+    },
+    closeModal,
+    getRole: () => role,
+  };
 
   // Boot via HttpOnly session cookie check
   (async function boot() {

@@ -28,14 +28,24 @@
       </div>
 
       <nav class="side-nav" id="sideNav">
-        <button type="button" class="nav-item active" data-section="overview"><span class="nav-dot"></span><span>Overview</span></button>
-        <button type="button" class="nav-item" data-section="registrations"><span class="nav-dot"></span><span>Registrations</span><span class="nav-badge" id="navBadgeReg"></span></button>
-        <button type="button" class="nav-item" data-section="transactions"><span class="nav-dot"></span><span>Transactions</span></button>
-        <button type="button" class="nav-item" data-section="expenses"><span class="nav-dot"></span><span>Expenses</span></button>
-        <button type="button" class="nav-item" data-section="settlement"><span class="nav-dot"></span><span>Platform Settlement</span></button>
-        <button type="button" class="nav-item" data-section="actions"><span class="nav-dot"></span><span>Pending Actions</span><span class="nav-badge nav-badge-orange" id="navBadgeAct"></span></button>
-        <button type="button" class="nav-item" data-section="reports"><span class="nav-dot"></span><span>Reports</span></button>
-        <button type="button" class="nav-item" data-section="settings"><span class="nav-dot"></span><span>Settings</span></button>
+        <div class="nav-group-label finance-only">Fund Tracker</div>
+        <button type="button" class="nav-item finance-only active" data-section="overview"><span class="nav-dot"></span><span>Overview</span></button>
+        <button type="button" class="nav-item finance-only" data-section="registrations"><span class="nav-dot"></span><span>Registrations</span><span class="nav-badge" id="navBadgeReg"></span></button>
+        <button type="button" class="nav-item finance-only" data-section="transactions"><span class="nav-dot"></span><span>Transactions</span></button>
+        <button type="button" class="nav-item finance-only" data-section="expenses"><span class="nav-dot"></span><span>Expenses</span></button>
+        <button type="button" class="nav-item finance-only" data-section="settlement"><span class="nav-dot"></span><span>Platform Settlement</span></button>
+        <button type="button" class="nav-item finance-only" data-section="actions"><span class="nav-dot"></span><span>Pending Actions</span><span class="nav-badge nav-badge-orange" id="navBadgeAct"></span></button>
+        <button type="button" class="nav-item finance-only" data-section="reports"><span class="nav-dot"></span><span>Reports</span></button>
+        <button type="button" class="nav-item finance-only" data-section="settings"><span class="nav-dot"></span><span>Settings</span></button>
+
+        <div class="nav-group-label">Race Management</div>
+        <button type="button" class="nav-item finance-only" data-section="race-overview"><span class="nav-dot"></span><span>Race Overview</span></button>
+        <button type="button" class="nav-item admin-only" data-section="race-excel"><span class="nav-dot"></span><span>Excel Management</span></button>
+        <button type="button" class="nav-item finance-only" data-section="race-directory"><span class="nav-dot"></span><span>Runner Directory</span><span class="nav-badge" id="navBadgeRunners"></span></button>
+        <button type="button" class="nav-item admin-only" data-section="race-bib"><span class="nav-dot"></span><span>BIB Management</span></button>
+        <button type="button" class="nav-item finance-only" data-section="race-whatsapp"><span class="nav-dot"></span><span>WhatsApp Distribution</span></button>
+        <button type="button" class="nav-item" data-section="race-kit"><span class="nav-dot"></span><span>Race Kit Distribution</span></button>
+        <button type="button" class="nav-item finance-only" data-section="race-reports"><span class="nav-dot"></span><span>Race Reports</span></button>
       </nav>
 
       <div class="sidebar-footer">
@@ -344,6 +354,180 @@
             </div>
           </div>
         </section>
+
+        <!-- RACE MANAGEMENT: 1. RACE OVERVIEW -->
+        <section id="sec-race-overview" class="section">
+          <div class="kpi-grid" id="raceOverviewKpiGrid"></div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><h2>Category-wise Runner Count</h2></div>
+              <div id="raceCategoryCounts" class="list-stack"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2>Numeric Jersey Size Summary</h2></div>
+              <div id="raceJerseyCounts" class="list-stack"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RACE MANAGEMENT: 2. EXCEL MANAGEMENT -->
+        <section id="sec-race-excel" class="section">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-head">
+              <div>
+                <h2>Upload Runner Excel / CSV</h2>
+                <p class="muted">Supports .xlsx, .xls, .csv • Multiple files &amp; sheets • Source Excel has no BIB numbers</p>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btnExportAllRunnersXlsx">Export Master Excel</button>
+            </div>
+            <div class="dropzone" id="excelDropzone" tabindex="0">
+              <p><strong>Drag &amp; drop Excel/CSV file here</strong> or click to select file</p>
+              <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" hidden />
+            </div>
+            <div id="excelMappingArea" hidden style="margin-top:16px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Import History &amp; Batch Management</h2>
+            </div>
+            <div id="excelBatchesList" class="list-stack"></div>
+          </div>
+        </section>
+
+        <!-- RACE MANAGEMENT: 3. RUNNER DIRECTORY -->
+        <section id="sec-race-directory" class="section">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <input type="search" id="dirSearch" class="input" placeholder="Search BIB, name, phone, ticket, team..." />
+              <select id="dirCatFilter" class="select"><option value="all">All Categories</option></select>
+              <select id="dirJerseyFilter" class="select"><option value="all">All Jersey Sizes</option></select>
+              <select id="dirStatusFilter" class="select">
+                <option value="all">All Statuses</option>
+                <option value="flagged">Flagged / Unmapped Jersey</option>
+                <option value="complete">Fully Completed</option>
+                <option value="pending">Pending Distribution</option>
+              </select>
+            </div>
+            <div class="toolbar-right">
+              <button type="button" class="btn btn-outline btn-sm" id="btnExportFilteredRunners">Export Filtered</button>
+              <button type="button" class="btn btn-primary btn-sm admin-only" id="btnAddRaceRunner">+ Add Runner</button>
+            </div>
+          </div>
+
+          <div class="card table-card desktop-only">
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>BIB</th>
+                    <th>Name</th>
+                    <th>Mobile</th>
+                    <th>DOB</th>
+                    <th>Gen</th>
+                    <th>Category</th>
+                    <th>Jersey</th>
+                    <th>Team</th>
+                    <th>WA</th>
+                    <th>BIB</th>
+                    <th>Kit</th>
+                    <th>Food</th>
+                    <th>Medal</th>
+                    <th>Cert</th>
+                    <th class="admin-only">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="dirTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="mobile-only list-stack" id="dirMobileList"></div>
+          <div class="pagination-bar" id="dirPagination"></div>
+        </section>
+
+        <!-- RACE MANAGEMENT: 4. BIB MANAGEMENT -->
+        <section id="sec-race-bib" class="section">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h2>Category Ordering &amp; Allocation</h2>
+                <span class="pill" id="bibLockPill">Unlocked</span>
+              </div>
+              <p class="muted" style="margin-bottom:10px;">Configure category order before initial allocation. Starts from 001 continuously across categories.</p>
+              <div id="bibCategoryOrderList" class="list-stack" style="margin-bottom:12px;"></div>
+              <div class="field" style="margin-bottom:12px;">
+                <label>Sort Within Each Category</label>
+                <select id="bibSortWithin" class="select">
+                  <option value="source">Preserve Excel Source Order</option>
+                  <option value="name">Sort by Runner Name</option>
+                  <option value="team">Sort by Team Name</option>
+                </select>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" id="btnPreviewBibs">Preview / Regenerate BIBs</button>
+                <button type="button" class="btn btn-orange btn-sm" id="btnLockBibs">Lock &amp; Finalize BIB Numbers</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnResetBibCycle" hidden>Reset Allocation to 001</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2>Category-wise BIB Ranges &amp; Warnings</h2></div>
+              <div id="bibRangesPreview" class="list-stack"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RACE MANAGEMENT: 5. WHATSAPP DISTRIBUTION -->
+        <section id="sec-race-whatsapp" class="section">
+          <div class="grid-2" style="margin-bottom:16px;">
+            <div class="card">
+              <div class="card-head">
+                <h2>WhatsApp Message Template</h2>
+                <button type="button" class="btn btn-outline btn-sm admin-only" id="btnSaveWaTemplate">Save Template</button>
+              </div>
+              <textarea id="waTemplateInput" class="input" rows="8" style="width:100%;font-size:0.82rem;"></textarea>
+              <p class="muted" style="margin-top:6px;">Variables: <code>{runner_name}</code>, <code>{bib_number}</code>, <code>{race_category}</code>, <code>{jersey_size}</code> (no DOB)</p>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <h2>Shared Phone / Combined Message</h2>
+                <button type="button" class="btn btn-outline btn-sm" id="btnFindSharedPhones">Find Shared Phones</button>
+              </div>
+              <div id="waSharedPhonesList" class="list-stack"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Manual WhatsApp Click-to-Chat Queue</h2>
+              <select id="waQueueFilter" class="select input-sm">
+                <option value="pending">Pending / Resend Required</option>
+                <option value="sent">Sent</option>
+                <option value="all">All Runners</option>
+              </select>
+            </div>
+            <div id="waQueueList" class="list-stack"></div>
+          </div>
+        </section>
+
+        <!-- RACE MANAGEMENT: 6. RACE KIT DISTRIBUTION (Includes Mobile-First Quick Mode) -->
+        <section id="sec-race-kit" class="section">
+          <div class="card quick-mode-card" style="margin-bottom:16px;">
+            <div class="card-head">
+              <div>
+                <h2>Race Day Quick Mode</h2>
+                <p class="muted">Fast volunteer lookup by BIB number or Runner Name</p>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btnClearQuickSearch">Next Runner</button>
+            </div>
+            <input type="search" id="quickSearchInput" class="input quick-search-input" placeholder="Enter BIB (e.g. 001) or Runner Name..." />
+            <div id="quickModeResults" class="list-stack" style="margin-top:12px;"></div>
+          </div>
+        </section>
+
+        <!-- RACE MANAGEMENT: 7. RACE REPORTS -->
+        <section id="sec-race-reports" class="section">
+          <div class="reports-grid" id="raceReportsGrid"></div>
+        </section>
       </main>
     </div>
   </div>
@@ -401,7 +585,10 @@
 
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="lib/finance.js"></script>
+  <script src="lib/race.js"></script>
   <script src="app.js"></script>
+  <script src="race-ui.js"></script>
 </body>
 </html>

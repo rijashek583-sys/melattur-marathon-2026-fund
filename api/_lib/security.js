@@ -12,11 +12,12 @@ function getRequiredSecrets() {
   const adminPassword = process.env.ADMIN_PASSWORD;
   const authSecret = process.env.AUTH_SECRET;
   const viewerPassword = process.env.VIEWER_PASSWORD || "";
+  const volunteerPassword = process.env.VOLUNTEER_PASSWORD || "";
 
   if (!adminPassword || !authSecret || authSecret.length < 16) {
     return { ok: false, error: "Server misconfiguration: ADMIN_PASSWORD and AUTH_SECRET (>=16 chars) are required." };
   }
-  return { ok: true, adminPassword, viewerPassword, authSecret };
+  return { ok: true, adminPassword, viewerPassword, volunteerPassword, authSecret };
 }
 
 function getClientIp(req) {
@@ -134,8 +135,20 @@ function requireAuth(req, res, minRole = "viewer", requireCsrf = false) {
     }
   }
 
+  if (Array.isArray(minRole)) {
+    if (!minRole.includes(session.role)) {
+      res.status(403).json({ ok: false, error: "Forbidden: Insufficient permissions for this action." });
+      return null;
+    }
+    return session;
+  }
+
   if (minRole === "admin" && session.role !== "admin") {
     res.status(403).json({ ok: false, error: "Forbidden: Admin role required for this action." });
+    return null;
+  }
+  if (minRole === "viewer" && !["admin", "viewer"].includes(session.role)) {
+    res.status(403).json({ ok: false, error: "Forbidden: Finance access is restricted for volunteers." });
     return null;
   }
   return session;
@@ -160,6 +173,9 @@ function verifyCredential(credential) {
   }
   if (secrets.viewerPassword && constantTimeMatch(input, secrets.viewerPassword)) {
     return { role: "viewer", name: "Viewer" };
+  }
+  if (secrets.volunteerPassword && constantTimeMatch(input, secrets.volunteerPassword)) {
+    return { role: "volunteer", name: "Volunteer" };
   }
   return null;
 }
