@@ -3,389 +3,405 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#0D1B3E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>Melattur Marathon 2026 — Fund, Actions &amp; Expenses</title>
+  <title>Melattur Marathon 2026 — Financial Management</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Top Header -->
-    <header class="topbar">
-      <div class="topbar-inner">
-        <div class="brand">
-          <div class="brand-badge" aria-hidden="true">MM26</div>
-          <div>
-            <h1>MELATTUR MARATHON 2026</h1>
-            <p class="subtitle">Fund, Actions &amp; Expenses • <span class="ml">കണക്കും ചെലവും ചെയ്യാനുള്ള കാര്യങ്ങളും</span></p>
-          </div>
+  <div class="layout" id="appLayout">
+    <!-- Collapsible Desktop Sidebar / Mobile Drawer -->
+    <aside class="sidebar" id="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark">MM26</div>
+        <div class="brand-text">
+          <div class="brand-title">MELATTUR MARATHON</div>
+          <div class="brand-sub">2026 Financial Ledger</div>
         </div>
-        <div class="topbar-actions">
-          <span class="pill pill-blue" id="syncStatus" style="font-size:0.72rem;">☁ Local</span>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnLock" title="Lock app">
-            🔒 Lock
-          </button>
-          <div class="more-menu-wrap">
-            <button type="button" class="btn btn-ghost btn-sm" id="btnMoreMenu" aria-haspopup="true" aria-expanded="false">
-              ⋮ Export / More
-            </button>
-            <div class="more-menu" id="moreMenu" hidden>
-              <button type="button" class="more-item" id="btnExcel">📊 Download Excel (CSV)</button>
-              <button type="button" class="more-item" id="btnPdf">📄 Download PDF Report</button>
-              <hr class="more-divider" />
-              <button type="button" class="more-item" id="btnExport">⬇ Backup JSON</button>
-              <label class="more-item upload-label">
-                ⬆ Restore JSON
-                <input type="file" id="inputImport" accept=".json,application/json" hidden />
-              </label>
-              <hr class="more-divider" />
-              <button type="button" class="more-item danger" id="btnReset">↺ Reset to Original</button>
-            </div>
-          </div>
-        </div>
+        <button type="button" class="icon-btn sidebar-collapse-btn" id="btnCollapseSidebar" title="Collapse sidebar" aria-label="Collapse sidebar">⇄</button>
       </div>
 
-      <!-- Desktop Navigation: 3 Main Sections -->
-      <nav class="desktop-nav" aria-label="Primary Navigation">
-        <button type="button" class="nav-tab active" data-tab="fund">
-          1. Fund Calculation <span class="ml-sub">ഫണ്ട് കണക്ക്</span>
-          <span class="badge badge-amber" id="badgeFund">2</span>
-        </button>
-        <button type="button" class="nav-tab" data-tab="actions">
-          2. Pending Actions <span class="ml-sub">ചെയ്യാനുള്ളവ</span>
-          <span class="badge badge-rose" id="badgeActions">10</span>
-        </button>
-        <button type="button" class="nav-tab" data-tab="expenses">
-          3. Marathon Expenses <span class="ml-sub">മൊത്തം ചെലവ്</span>
-        </button>
+      <nav class="side-nav" id="sideNav">
+        <button type="button" class="nav-item active" data-section="overview"><span class="nav-dot"></span><span>Overview</span></button>
+        <button type="button" class="nav-item" data-section="registrations"><span class="nav-dot"></span><span>Registrations</span><span class="nav-badge" id="navBadgeReg"></span></button>
+        <button type="button" class="nav-item" data-section="transactions"><span class="nav-dot"></span><span>Transactions</span></button>
+        <button type="button" class="nav-item" data-section="expenses"><span class="nav-dot"></span><span>Expenses</span></button>
+        <button type="button" class="nav-item" data-section="settlement"><span class="nav-dot"></span><span>Platform Settlement</span></button>
+        <button type="button" class="nav-item" data-section="actions"><span class="nav-dot"></span><span>Pending Actions</span><span class="nav-badge nav-badge-orange" id="navBadgeAct"></span></button>
+        <button type="button" class="nav-item" data-section="reports"><span class="nav-dot"></span><span>Reports</span></button>
+        <button type="button" class="nav-item" data-section="settings"><span class="nav-dot"></span><span>Settings</span></button>
       </nav>
-    </header>
 
-    <!-- Main Content -->
-    <main class="main-content">
-      <!-- SECTION 1: FUND CALCULATION -->
-      <section id="tab-fund" class="tab-panel active">
-        <!-- Top KPI Cards -->
-        <div class="kpi-grid" id="fundKpiGrid"></div>
+      <div class="sidebar-footer">
+        <div class="role-chip" id="sidebarRoleChip">Role: —</div>
+        <div class="storage-chip" id="sidebarStorageChip">Storage: —</div>
+      </div>
+    </aside>
 
-        <!-- Team Controls -->
-        <div class="section-toolbar">
+    <!-- Mobile Sidebar Backdrop -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <!-- Main Area -->
+    <div class="workspace">
+      <header class="header">
+        <div class="header-left">
+          <button type="button" class="icon-btn mobile-menu-btn" id="btnMobileMenu" aria-label="Open menu">☰</button>
           <div>
-            <h2>Team-wise Fund Calculation <span class="ml-inline">• ടീം തിരിച്ചുള്ള കണക്ക്</span></h2>
-            <p class="muted">Default per person: ₹300 Entry + ₹28.32 Platform = ₹328.32 • Edit any team for auto-calculation</p>
-          </div>
-          <div class="toolbar-controls">
-            <input type="search" id="teamSearch" class="input" placeholder="Search team..." />
-            <select id="teamStatusFilter" class="select">
-              <option value="all">All Teams</option>
-              <option value="Pending">Pending</option>
-              <option value="Verify shortfall">Verify Shortfall</option>
-              <option value="Received">Received</option>
-            </select>
-            <button type="button" class="btn btn-primary" id="btnAddTeam">+ Add Team</button>
+            <h1 class="page-title" id="pageTitle">Overview</h1>
+            <p class="page-subtitle">Melattur Marathon 2026 • Single Source of Truth</p>
           </div>
         </div>
-
-        <!-- Desktop Excel-style Table -->
-        <div class="card table-card desktop-only">
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Team</th>
-                  <th class="num">Run</th>
-                  <th class="num">Free</th>
-                  <th class="num">Rate</th>
-                  <th class="num">Expected</th>
-                  <th class="num">Received</th>
-                  <th class="num">Shortfall</th>
-                  <th class="num">Platform</th>
-                  <th class="num">Net</th>
-                  <th>Status</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody id="teamsTableBody"></tbody>
-              <tfoot id="teamsTableFoot"></tfoot>
-            </table>
-          </div>
+        <div class="header-right">
+          <span class="status-pill" id="headerSyncPill">Synced</span>
+          <span class="status-pill status-role" id="headerRolePill">Admin</span>
+          <button type="button" class="btn btn-outline btn-sm" id="btnSignOut">Sign Out</button>
         </div>
+      </header>
 
-        <!-- Mobile Team Cards -->
-        <div class="mobile-only card-list" id="teamsMobileList"></div>
+      <main class="content">
+        <!-- 1. OVERVIEW -->
+        <section id="sec-overview" class="section active">
+          <div class="kpi-grid" id="overviewKpiGrid"></div>
 
-        <!-- Account Settlement -->
-        <div class="card" style="margin-top: 18px;">
-          <div class="card-header">
-            <div>
-              <h2>Account Settlement</h2>
-              <p class="ml-caption">അക്കൗണ്ട് സെറ്റിൽമെന്റ് കണക്ക്</p>
-            </div>
-            <label class="toggle-chip" title="Toggle if platform fee has been paid">
-              <input type="checkbox" id="chkPlatformPaid" />
-              <span>Platform Fee Paid</span>
-            </label>
-          </div>
-          <div class="settlement-list" id="settlementList"></div>
-        </div>
-      </section>
-
-      <!-- SECTION 2: PENDING ACTIONS -->
-      <section id="tab-actions" class="tab-panel">
-        <div class="section-toolbar">
-          <div>
-            <h2>Pending Actions <span class="ml-inline">• ഇനി ചെയ്യാനുള്ള കാര്യങ്ങൾ</span></h2>
-            <p class="muted">Manage team payment follow-ups, registration corrections, custom tasks, and runner lists.</p>
-          </div>
-          <div class="toolbar-controls">
-            <button type="button" class="btn btn-outline btn-sm" id="btnAddRunner">+ Add Runner</button>
-            <button type="button" class="btn btn-primary btn-sm" id="btnAddCustomAction">+ Add Action</button>
-          </div>
-        </div>
-
-        <!-- Action Summary Strip -->
-        <div class="totals-strip" id="actionsSummaryStrip"></div>
-
-        <!-- Clean Sub-tabs -->
-        <div class="subtab-bar" role="tablist">
-          <button type="button" class="subtab-btn active" data-subtab="tasks">
-            Tasks &amp; Corrections <span class="ml-sub">• ടാസ്ക്കുകൾ &amp; തിരുത്തലുകൾ</span>
-          </button>
-          <button type="button" class="subtab-btn" data-subtab="runners">
-            Registrations &amp; Runners <span class="ml-sub">• റണ്ണേഴ്‌സ് ലിസ്റ്റ്</span>
-          </button>
-        </div>
-
-        <!-- Sub-tab 1: Tasks & Corrections -->
-        <div id="subtab-tasks" class="subtab-panel active">
-          <div class="card" style="margin-bottom: 16px;">
-            <div class="card-header">
-              <div>
-                <h2>Team Payment / Shortfall Follow-ups</h2>
-                <p class="ml-caption">ടീമുകളിൽ നിന്ന് ഇനി കിട്ടാനുള്ളതും ചെക്ക് ചെയ്യാനുള്ളതും</p>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h2>Pending Collections &amp; Variances</h2>
+                <span class="muted">No cross-team offsetting</span>
               </div>
+              <div id="overviewPendingList" class="list-stack"></div>
             </div>
-            <div class="action-summary-list" id="teamFollowupsList"></div>
-          </div>
 
-          <div class="card" style="margin-bottom: 16px;">
-            <div class="card-header">
-              <div>
-                <h2>Custom Action Checklist</h2>
-                <p class="ml-caption">നിങ്ങൾ ചേർത്ത മറ്റ് കാര്യങ്ങൾ</p>
+            <div class="card">
+              <div class="card-head">
+                <h2>Recent Ledger Transactions</h2>
+                <button type="button" class="btn btn-link btn-sm" data-goto="transactions">View all →</button>
               </div>
+              <div id="overviewRecentTx" class="list-stack"></div>
             </div>
-            <div class="action-summary-list" id="customActionsList"></div>
           </div>
+        </section>
 
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h2>Registration Corrections (5)</h2>
-                <p class="ml-caption">രജിസ്ട്രേഷൻ തിരുത്തലുകൾ</p>
-              </div>
-              <div class="progress-pill" id="correctionsProgress">0 / 5 Done</div>
-            </div>
-            <div class="corrections-grid" id="correctionsList"></div>
-          </div>
-        </div>
-
-        <!-- Sub-tab 2: Registrations & Runners -->
-        <div id="subtab-runners" class="subtab-panel">
-          <div class="card" style="margin-bottom: 16px;">
-            <div class="card-header">
-              <div>
-                <h2>Added / New Runners</h2>
-                <p class="ml-caption">പുതുതായി ചേർത്ത റണ്ണേഴ്‌സ്</p>
-              </div>
-            </div>
-            <div class="action-summary-list" id="addedRunnersList"></div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h2>Additional Batch Registrations (32)</h2>
-                <p class="ml-caption">സെർച്ച്, ഫിൽട്ടർ &amp; വെരിഫിക്കേഷൻ</p>
-              </div>
-            </div>
-
-            <div class="toolbar-controls" style="margin-bottom: 12px;">
-              <input type="search" id="wandoorSearch" class="input" placeholder="Search name, phone, email..." />
-              <select id="wandoorFilter" class="select">
-                <option value="all">All (32)</option>
-                <option value="flagged">Needs Verify (3)</option>
-                <option value="unverified">Not Verified</option>
-                <option value="unimported">Pending Import</option>
-                <option value="imported">Imported</option>
-              </select>
-              <select id="wandoorRaceFilter" class="select">
-                <option value="all">All Races</option>
-                <option value="5 Km">5 Km</option>
-                <option value="10 Km">10 Km</option>
-                <option value="21 Km">21 Km</option>
-                <option value="5 Km KIDS">5 Km KIDS</option>
+        <!-- 2. REGISTRATIONS -->
+        <section id="sec-registrations" class="section">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <input type="search" id="regSearch" class="input" placeholder="Search team..." />
+              <select id="regFilter" class="select">
+                <option value="all">All Teams</option>
+                <option value="pending">Has Pending</option>
+                <option value="excess">Excess Received</option>
+                <option value="offline">Offline (Exempt)</option>
+                <option value="received">Fully Received</option>
               </select>
             </div>
-
-            <div class="wandoor-grid" id="wandoorList"></div>
+            <div class="toolbar-right admin-only">
+              <button type="button" class="btn btn-outline btn-sm" id="btnAddRunner">+ Add Runner</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnAddTeam">+ Add Team</button>
+            </div>
           </div>
-        </div>
-      </section>
 
-      <!-- SECTION 3: MARATHON EXPENSES -->
-      <section id="tab-expenses" class="tab-panel">
-        <!-- Expense KPI Cards -->
-        <div class="kpi-grid" id="expenseKpiGrid"></div>
-
-        <div class="section-toolbar">
-          <div>
-            <h2>Marathon Expense Tracker <span class="ml-inline">• മാരത്തോൺ ചെലവുകൾ</span></h2>
-            <p class="muted">Add expenses with direct amount or Qty × Rate — cash balance updates automatically.</p>
+          <div class="card table-card desktop-only">
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Team</th>
+                    <th class="num">Run</th>
+                    <th class="num">Free</th>
+                    <th class="num">Paid</th>
+                    <th class="num">Expected</th>
+                    <th class="num">Received</th>
+                    <th class="num">Pending</th>
+                    <th class="num">Excess</th>
+                    <th class="num">Platform</th>
+                    <th class="num">Net Share</th>
+                    <th>Pay Status</th>
+                    <th>Entry Status</th>
+                    <th class="admin-only"></th>
+                  </tr>
+                </thead>
+                <tbody id="regTableBody"></tbody>
+                <tfoot id="regTableFoot"></tfoot>
+              </table>
+            </div>
           </div>
-          <div class="toolbar-controls">
-            <button type="button" class="btn btn-primary" id="btnAddExpense">+ Add Expense / ചെലവ് ചേർക്കുക</button>
+
+          <div class="mobile-only list-stack" id="regMobileList"></div>
+
+          <div class="grid-2" style="margin-top: 16px;">
+            <div class="card">
+              <div class="card-head">
+                <h2>Individual Runners Added</h2>
+                <span class="muted" id="addedRunnersCount">0</span>
+              </div>
+              <div id="addedRunnersList" class="list-stack"></div>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <h2>Wandoor Offline Roster (32)</h2>
+                <input type="search" id="wandoorSearch" class="input input-sm" placeholder="Filter roster..." style="max-width:170px;" />
+              </div>
+              <div id="wandoorRosterList" class="list-stack" style="max-height: 360px; overflow-y: auto;"></div>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Desktop Expenses Table -->
-        <div class="card table-card desktop-only">
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Expense / <span class="ml-th">ചെലവ്</span></th>
-                  <th>Category</th>
-                  <th class="num">Qty</th>
-                  <th class="num">Rate (₹)</th>
-                  <th class="num">Total (₹)</th>
-                  <th>Date</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="expensesTableBody"></tbody>
-              <tfoot id="expensesTableFoot"></tfoot>
-            </table>
+        <!-- 3. TRANSACTIONS -->
+        <section id="sec-transactions" class="section">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <input type="search" id="txSearch" class="input" placeholder="Search reference, team, description..." />
+              <select id="txTypeFilter" class="select">
+                <option value="all">All Types</option>
+                <option value="registration_income">Registration Income</option>
+                <option value="partial_payment">Partial Payment</option>
+                <option value="expense">Expense</option>
+                <option value="platform_settlement">Platform Settlement</option>
+                <option value="refund">Refund</option>
+                <option value="correction">Correction</option>
+              </select>
+            </div>
+            <div class="toolbar-right admin-only">
+              <button type="button" class="btn btn-primary btn-sm" id="btnRecordTx">+ Record Transaction</button>
+            </div>
           </div>
-        </div>
 
-        <!-- Mobile Expense Cards -->
-        <div class="mobile-only card-list" id="expensesMobileList"></div>
-      </section>
-    </main>
+          <div class="card table-card desktop-only">
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Reference</th>
+                    <th>Type</th>
+                    <th>Description / Team</th>
+                    <th>Method</th>
+                    <th>Date</th>
+                    <th class="num">Amount</th>
+                    <th>Status</th>
+                    <th class="admin-only"></th>
+                  </tr>
+                </thead>
+                <tbody id="txTableBody"></tbody>
+              </table>
+            </div>
+          </div>
 
-    <!-- Mobile Bottom Navigation: 3 Main Sections -->
-    <nav class="mobile-nav mobile-nav-3" aria-label="Mobile Navigation">
-      <button type="button" class="mobile-tab active" data-tab="fund">
-        <span class="m-icon">💰</span>
-        <span class="m-label">1. Funds</span>
-        <span class="m-badge m-badge-amber" id="mBadgeFund"></span>
-      </button>
-      <button type="button" class="mobile-tab" data-tab="actions">
-        <span class="m-icon">✅</span>
-        <span class="m-label">2. Actions</span>
-        <span class="m-badge" id="mBadgeActions"></span>
-      </button>
-      <button type="button" class="mobile-tab" data-tab="expenses">
-        <span class="m-icon">🧾</span>
-        <span class="m-label">3. Expenses</span>
-      </button>
-    </nav>
+          <div class="mobile-only list-stack" id="txMobileList"></div>
+        </section>
+
+        <!-- 4. EXPENSES -->
+        <section id="sec-expenses" class="section">
+          <div class="kpi-grid kpi-grid-3" id="expenseKpiGrid"></div>
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <h2 class="section-subhead">Expense Ledger</h2>
+            </div>
+            <div class="toolbar-right admin-only">
+              <button type="button" class="btn btn-primary btn-sm" id="btnAddExpense">+ Add Expense</button>
+            </div>
+          </div>
+
+          <div class="card table-card desktop-only">
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Title &amp; Description</th>
+                    <th>Category</th>
+                    <th>Recipient</th>
+                    <th>Method</th>
+                    <th>Date</th>
+                    <th>Ref</th>
+                    <th class="num">Amount</th>
+                    <th class="admin-only"></th>
+                  </tr>
+                </thead>
+                <tbody id="expTableBody"></tbody>
+                <tfoot id="expTableFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div class="mobile-only list-stack" id="expMobileList"></div>
+        </section>
+
+        <!-- 5. PLATFORM SETTLEMENT -->
+        <section id="sec-settlement" class="section">
+          <div class="kpi-grid kpi-grid-4" id="settlementKpiGrid"></div>
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <h2 class="section-subhead">Settlement Transactions</h2>
+            </div>
+            <div class="toolbar-right admin-only">
+              <button type="button" class="btn btn-primary btn-sm" id="btnRecordSettlement">+ Record Platform Settlement</button>
+            </div>
+          </div>
+          <div class="card">
+            <div id="settlementHistoryList" class="list-stack"></div>
+          </div>
+        </section>
+
+        <!-- 6. PENDING ACTIONS -->
+        <section id="sec-actions" class="section">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <h2 class="section-subhead">Reminders &amp; Participant Corrections</h2>
+            </div>
+            <div class="toolbar-right admin-only">
+              <button type="button" class="btn btn-primary btn-sm" id="btnAddAction">+ Add Reminder</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h2>Action Reminders</h2>
+                <span class="muted" id="actionsCountLabel">0</span>
+              </div>
+              <div id="pendingActionsList" class="list-stack"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Participant Corrections (5)</h2>
+                <span class="muted" id="correctionsCountLabel">0 / 5</span>
+              </div>
+              <div id="correctionsList" class="list-stack"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. REPORTS -->
+        <section id="sec-reports" class="section">
+          <div class="reports-grid">
+            <div class="card report-card">
+              <h3>Complete Financial Report (PDF)</h3>
+              <p class="muted">Full executive summary, team ledger, expenses, settlement &amp; pending actions.</p>
+              <button type="button" class="btn btn-primary btn-sm" data-report="complete-pdf">Download PDF</button>
+            </div>
+            <div class="card report-card">
+              <h3>Team-wise Registration Ledger (Excel / CSV)</h3>
+              <p class="muted">All 14 teams with paid/free runners, expected, received, shortfall &amp; platform fee.</p>
+              <button type="button" class="btn btn-primary btn-sm" data-report="ledger-excel">Download Excel</button>
+            </div>
+            <div class="card report-card">
+              <h3>Income &amp; Expense Statement (PDF)</h3>
+              <p class="muted">Itemized collections, expenses, and net cash reconciliation.</p>
+              <button type="button" class="btn btn-outline btn-sm" data-report="income-expense-pdf">Download PDF</button>
+            </div>
+            <div class="card report-card">
+              <h3>Pending Payment Report (PDF)</h3>
+              <p class="muted">Team-wise shortfalls and unconfirmed payments requiring follow-up.</p>
+              <button type="button" class="btn btn-outline btn-sm" data-report="pending-pdf">Download PDF</button>
+            </div>
+            <div class="card report-card">
+              <h3>Platform Settlement Report (PDF)</h3>
+              <p class="muted">Applicable participants, fee per runner, settlements &amp; remaining payable.</p>
+              <button type="button" class="btn btn-outline btn-sm" data-report="settlement-pdf">Download PDF</button>
+            </div>
+            <div class="card report-card">
+              <h3>Pending Actions Report (PDF)</h3>
+              <p class="muted">Offline 40-participant reminder, participant corrections &amp; open tasks.</p>
+              <button type="button" class="btn btn-outline btn-sm" data-report="actions-pdf">Download PDF</button>
+            </div>
+            <div class="card report-card">
+              <h3>Complete Data Backup (JSON)</h3>
+              <p class="muted">Full schema v3 database snapshot including transactions &amp; audit logs.</p>
+              <button type="button" class="btn btn-outline btn-sm" data-report="backup-json">Download JSON</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. SETTINGS -->
+        <section id="sec-settings" class="section">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h2>Security &amp; Database Status</h2>
+              </div>
+              <div id="settingsInfoList" class="list-stack"></div>
+              <div class="admin-only" style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap;">
+                <label class="btn btn-outline btn-sm upload-label">
+                  Restore JSON Backup
+                  <input type="file" id="inputRestoreBackup" accept=".json,application/json" hidden />
+                </label>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Audit Logs</h2>
+                <span class="muted">Immutable trail</span>
+              </div>
+              <div id="auditLogsList" class="list-stack" style="max-height: 420px; overflow-y: auto;"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
   </div>
 
-  <!-- Floating AI Assistant Button -->
-  <button type="button" class="ai-fab" id="aiFab" aria-label="Open AI Chat Assistant">
-    <span class="ai-fab-icon">✨</span>
-    <span class="ai-fab-text">Ask AI</span>
-  </button>
+  <!-- Floating Ask AI Button (Admin & Viewer Q&A) -->
+  <button type="button" class="ai-fab" id="aiFab" aria-label="Open AI Assistant">✨ Ask AI</button>
 
-  <!-- ChatGPT-Style AI Assistant Drawer -->
+  <!-- AI Assistant Drawer -->
   <div class="ai-drawer-backdrop" id="aiBackdrop" hidden>
-    <aside class="ai-drawer" role="dialog" aria-modal="true" aria-label="AI Chat Assistant">
+    <aside class="ai-drawer" role="dialog" aria-modal="true" aria-label="AI Financial Assistant">
       <div class="ai-header">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-          <button type="button" class="btn btn-ghost btn-sm" id="aiBackBtn" aria-label="Back to Tracker">
-            ← Back
-          </button>
-          <div style="min-width:0;">
-            <h3>✨ ChatGPT Assistant</h3>
-            <p class="ml-caption" style="color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Manglish / Malayalam / English</p>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="aiBackBtn">← Back</button>
+          <div>
+            <h3>AI Financial Assistant</h3>
+            <p class="muted" style="color:#cbd5e1;font-size:0.74rem;margin:0;">Read-only for Viewers • Auto-updates for Admins</p>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <button type="button" class="btn btn-ghost btn-sm" id="aiClearBtn" title="Clear chat history">🗑 Clear</button>
-          <button type="button" class="btn-close" id="aiClose" style="color:#fff;font-size:1.25rem;" aria-label="Close AI Chat">✕</button>
-        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="aiClearBtn">Clear</button>
       </div>
-
-      <div class="ai-chips" id="aiChips">
-        <button type="button" class="ai-chip" data-prompt="Ippo kayyil ethra cash balance und?">Cash balance ethra?</button>
-        <button type="button" class="ai-chip" data-prompt="Ini cheyyanulla pending actions enthellam aanu?">Pending actions?</button>
-        <button type="button" class="ai-chip" data-prompt="Alanallur 5581.44 full received akk">Alanallur paid akk</button>
-        <button type="button" class="ai-chip" data-prompt="Updated PDF report download cheyy">PDF report thaa</button>
-        <button type="button" class="ai-chip" data-prompt="Updated Excel download cheyy">Excel thaa</button>
-        <button type="button" class="ai-chip" data-prompt="Waterinu 500 roopa expense add cheyy">Add expense ₹500</button>
-      </div>
-
-      <div class="ai-messages" id="aiMessages">
-        <div class="ai-msg assistant">
-          <div class="ai-bubble">
-            ഹലോ! ഞാൻ <strong>Melattur Marathon 2026 AI Assistant</strong> ആണ്.<br />
-            നിങ്ങൾക്ക് ChatGPT പോലെ ഇവിടെ ടൈപ്പ് ചെയ്താൽ ഫണ്ട്, ചെലവുകൾ, തിരുത്തലുകൾ എന്നിവ <strong>automatic ആയി അപ്ഡേറ്റ്</strong> ആകും:<br />
-            • <em>"Alanallur full paid akk"</em><br />
-            • <em>"Waterinu 450 expense add cheyy"</em><br />
-            • <em>"Shifa correction done akk"</em><br />
-            • <em>"Ippo ethra cash balance und?"</em>
-          </div>
-        </div>
-      </div>
-
+      <div class="ai-messages" id="aiMessages"></div>
       <form class="ai-input-bar" id="aiForm">
-        <input type="text" id="aiInput" class="input" placeholder="Type in Manglish, Malayalam or English..." autocomplete="off" required />
+        <input type="text" id="aiInput" class="input" placeholder="Ask about balances, dues, or record updates..." autocomplete="off" required />
         <button type="submit" class="btn btn-primary" id="aiSendBtn">Send</button>
       </form>
     </aside>
   </div>
 
-  <!-- 4-Digit PIN Lock Overlay -->
-  <div class="pin-overlay" id="pinOverlay">
-    <div class="pin-card">
-      <div class="brand-badge" style="margin:0 auto 12px;">MM26</div>
+  <!-- Authentication Overlay -->
+  <div class="auth-overlay" id="authOverlay">
+    <div class="auth-card">
+      <div class="brand-mark" style="margin:0 auto 12px;">MM26</div>
       <h2>Melattur Marathon 2026</h2>
-      <p class="ml-caption">Enter 4-digit PIN to unlock • ആപ്പ് തുറക്കാൻ PIN നൽകുക</p>
-      <form id="pinForm" class="pin-form">
-        <input type="password" inputmode="numeric" maxlength="8" id="pinInput" class="input pin-input" placeholder="••••" autocomplete="current-password" required />
-        <div class="pin-error" id="pinError"></div>
-        <button type="submit" class="btn btn-primary" id="pinSubmitBtn" style="width:100%;">Unlock / തുറക്കുക</button>
+      <p class="muted" style="margin-bottom:16px;">Sign in with Admin or Read-Only Viewer passcode</p>
+      <form id="authForm" class="auth-form">
+        <input type="password" id="authInput" class="input" placeholder="Enter passcode" autocomplete="current-password" required />
+        <div class="auth-error" id="authError"></div>
+        <button type="submit" class="btn btn-primary" id="authSubmitBtn" style="width:100%;">Sign In</button>
       </form>
-      <p class="ml-caption" style="margin-top:10px;">Default PIN (if not set in Vercel): <code>2026</code></p>
     </div>
   </div>
 
   <!-- Modal -->
   <div class="modal-backdrop" id="modalBackdrop" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <div class="modal-header">
-        <h3 id="modalTitle">Edit</h3>
-        <button type="button" class="btn-close" id="modalClose" aria-label="Close">✕</button>
+      <div class="modal-head">
+        <h3 id="modalTitle">Modal</h3>
+        <button type="button" class="icon-btn" id="modalClose" aria-label="Close">✕</button>
       </div>
       <form id="modalForm" class="modal-body"></form>
     </div>
   </div>
 
-  <!-- Toast Notification -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
-  <script src="data.js"></script>
+  <script src="lib/finance.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
