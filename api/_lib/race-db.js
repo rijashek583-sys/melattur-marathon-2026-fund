@@ -1,6 +1,7 @@
 // Isolated Upstash Redis Adapter for BIB & Race Management
 // Uses dedicated namespace mm26:bib:v1 (or mm26:bib:preview:v1 in Vercel Preview)
 // Never touches production finance ledger (mm26:ledger:v3).
+const crypto = require("crypto");
 const db = require("./db");
 const Race = require("../../lib/race");
 
@@ -37,6 +38,10 @@ function normalizeExistingCategories(raceState) {
   }
 
   (raceState.runners || []).forEach((r) => {
+    if (!r.qrToken) {
+      r.qrToken = crypto.randomBytes(16).toString("hex");
+      changed = true;
+    }
     const norm = Race.normalizeCategory(r.category, deduped);
     if (norm.known && r.category !== norm.canonical) {
       r.category = norm.canonical;

@@ -244,6 +244,7 @@
             <td class="ctr">${renderCheckCell(r, "certificate", readOnlyViewer)}</td>
             <td class="admin-only">
               <div style="display:flex;gap:4px;">
+                <button type="button" class="btn btn-orange btn-sm" data-pass-runner="${r.id}" ${!r.bibNumber ? "disabled title='Assign BIB first'" : "title='Preview / Send Digital Runner Pass'"}>Pass</button>
                 <button type="button" class="btn btn-outline btn-sm" data-edit-race-runner="${r.id}">Edit</button>
                 <button type="button" class="btn btn-outline btn-sm" style="color:var(--red);" data-del-race-runner="${r.id}">✕</button>
               </div>
@@ -276,7 +277,7 @@
               <strong style="margin-left:6px;">${app().esc(r.name)}</strong>
               <div class="muted" style="margin-top:4px;"><span class="cat-pill ${catCfg.colorClass}">${app().esc(r.category)}</span> • Jersey: <strong>${r.jerseySize || "Unmapped"}</strong></div>
             </div>
-            ${isAdmin() ? `<div style="display:flex;gap:4px;"><button type="button" class="btn btn-orange btn-sm" data-wa-runner="${r.id}">WA</button><button type="button" class="btn btn-outline btn-sm" data-edit-race-runner="${r.id}">Edit</button></div>` : ""}
+            ${isAdmin() ? `<div style="display:flex;gap:4px;"><button type="button" class="btn btn-orange btn-sm" data-pass-runner="${r.id}" ${!r.bibNumber ? "disabled" : ""}>Pass</button><button type="button" class="btn btn-outline btn-sm" data-wa-runner="${r.id}">WA</button><button type="button" class="btn btn-outline btn-sm" data-edit-race-runner="${r.id}">Edit</button></div>` : ""}
           </div>
           <div class="mobile-kit-grid">
             ${KIT_LABELS.map(([k, lbl]) => {
@@ -611,6 +612,115 @@
     app().showToast(`WhatsApp opened for ${r.name}`);
   }
 
+  function openRunnerPassModal(runnerId) {
+    const r = raceState?.runners.find((x) => x.id === runnerId);
+    if (!r) return;
+    if (!r.bibNumber) {
+      app().showToast("Assign a BIB number before generating a Runner Pass.");
+      return;
+    }
+    const PassCard = window.MarathonPassCard;
+    if (!PassCard) {
+      app().showToast("Pass card generator not loaded.");
+      return;
+    }
+
+    const html = `
+      <div style="text-align:center;">
+        <canvas id="passPreviewCanvas" style="width:100%;max-width:340px;height:auto;border-radius:10px;border:1px solid var(--border);"></canvas>
+      </div>
+      <div class="muted" style="text-align:center;font-size:0.76rem;">
+        1080 × 1440 px PNG • QR links to <code>/verify?t=${app().esc((r.qrToken || "").slice(0, 8))}...</code>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline btn-sm" id="btnPassClose">Close</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" id="btnPassDownload">Download PNG</button>
+          <button type="button" class="btn btn-orange btn-sm" id="btnPassShareWa">Send Card via WhatsApp</button>
+        </div>
+      </div>
+    `;
+
+    app().openModal(`Runner Pass — BIB #${r.bibNumber} (${r.name})`, html, (e) => e.preventDefault());
+    const canvas = document.getElementById("passPreviewCanvas");
+    const verifyUrl = `${location.origin}/verify?t=${encodeURIComponent(r.qrToken || "")}`;
+    const eventInfo = raceState.settings?.eventInfo || R.DEFAULT_EVENT_INFO;
+    PassCard.renderToCanvas(canvas, r, eventInfo, verifyUrl, window.qrcode);
+
+    const safeName = String(r.name || "Runner").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const filename = `Melattur_Marathon_2026_BIB_${r.bibNumber}_${safeName}.png`;
+
+    function getPngBlob() {
+      return new Promise((resolve) => canvas.toBlob(resolve, "image/png", 1.0));
+    }
+
+    function downloadBlob(blob) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("btnPassClose").onclick = () => app().closeModal();
+    document.getElementById("btnPassDownload").onclick = async () => {
+      const blob = await getPngBlob();
+      if (blob) {
+        downloadBlob(blob);
+        app().showToast("Runner Pass PNG downloaded");
+      }
+    };
+
+    document.getElementById("btnPassShareWa").onclick = async () => {
+      const blob = await getPngBlob();
+      if (!blob) return;
+
+      const file = new File([blob], filename, { type: "image/png" });
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+      // Mobile native file share when supported
+      if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: `Melattur Marathon 2026 — BIB ${r.bibNumber}`,
+            text: `Official Runner Pass for ${r.name} (BIB ${r.bibNumber})`,
+          });
+          await mutateRace({ op: "log_whatsapp_attempt", runnerId: r.id });
+          app().showToast("Shared & marked WhatsApp Sent");
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+
+      // Desktop: copy PNG to clipboard + open WhatsApp click-to-chat (paste with Ctrl+V)
+      let copied = false;
+      if (navigator.clipboard && window.ClipboardItem) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          copied = true;
+        } catch {
+          copied = false;
+        }
+      }
+
+      if (!copied) {
+        downloadBlob(blob);
+      }
+
+      const built = R.buildWhatsAppUrl(r, raceState.settings.waTemplate);
+      if (built) {
+        window.open(built.url, "_blank", "noopener,noreferrer");
+        await mutateRace({ op: "log_whatsapp_attempt", runnerId: r.id });
+        app().showToast(copied ? "Pass copied! Press Ctrl+V in WhatsApp to send." : "PNG downloaded & WhatsApp opened!");
+      } else {
+        app().showToast(copied ? "Pass copied to clipboard (missing/invalid phone)." : "Pass PNG downloaded.");
+      }
+    };
+  }
+
   // EXPORT DROPDOWN
   function exportRaceExcel(kind) {
     let list = kind === "filtered" ? getFilteredRunners() : [...(raceState?.runners || [])];
@@ -741,6 +851,9 @@
 
     const waBtn = e.target.closest("[data-wa-runner]");
     if (waBtn) { await triggerWhatsAppHandoff(waBtn.dataset.waRunner); return; }
+
+    const passBtn = e.target.closest("[data-pass-runner]");
+    if (passBtn) { openRunnerPassModal(passBtn.dataset.passRunner); return; }
 
     const delBatchBtn = e.target.closest("[data-del-batch]");
     if (delBatchBtn) {

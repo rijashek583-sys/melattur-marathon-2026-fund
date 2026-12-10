@@ -1,5 +1,6 @@
 // Vercel Serverless Function: BIB & Race Management API
 // Isolated namespace (mm26:bib:v1 / mm26:bib:preview:v1); never touches finance records.
+const crypto = require("crypto");
 const Race = require("../lib/race");
 const { requireAuth } = require("./_lib/security");
 const raceDb = require("./_lib/race-db");
@@ -208,6 +209,7 @@ module.exports = async (req, res) => {
         // Only allow known/configured categories in categoryOrder; unknown categories remain flagged for manual mapping
         importedRunners.push({
           id: `run-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+          qrToken: crypto.randomBytes(16).toString("hex"),
           batchId,
           sourceRow: idx + 1,
           bibNumber,
@@ -330,6 +332,7 @@ module.exports = async (req, res) => {
       }
       const runner = {
         id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        qrToken: crypto.randomBytes(16).toString("hex"),
         batchId: "manual",
         sourceRow: null,
         bibNumber,

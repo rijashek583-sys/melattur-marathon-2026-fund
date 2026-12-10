@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0D1B3E" />
+  <title>Runner Pass Verification — Melattur Marathon 2026</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <style>
+    :root { --navy:#0D1B3E; --orange:#F97316; --bg:#F1F5F9; --white:#FFFFFF; --border:#E2E8F0; --green:#059669; --green-bg:#ECFDF5; --red:#DC2626; --red-bg:#FEF2F2; --muted:#64748B; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:#0F172A; padding:16px; }
+    .wrap { max-width: 460px; margin: 12px auto; display:flex; flex-direction:column; gap:12px; }
+    .card { background:var(--white); border:1px solid var(--border); border-radius:12px; padding:18px; }
+    .hdr { background:var(--navy); color:var(--white); border-radius:12px; padding:16px 18px; border-bottom:3px solid var(--orange); }
+    .hdr h1 { margin:0; font-size:1.1rem; }
+    .hdr p { margin:4px 0 0; font-size:0.78rem; color:#CBD5E1; }
+    .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:0.76rem; font-weight:700; }
+    .badge-valid { background:var(--green-bg); color:var(--green); }
+    .badge-invalid { background:var(--red-bg); color:var(--red); }
+    .bib { font-size:2.4rem; font-weight:800; color:var(--navy); letter-spacing:0.02em; margin:8px 0 4px; }
+    .row { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); font-size:0.9rem; }
+    .row:last-child { border-bottom:none; }
+    .lbl { color:var(--muted); font-size:0.82rem; }
+    .kit-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+    .kit-btn { min-height:44px; border:1px solid var(--border); border-radius:8px; background:#F8FAFC; font-weight:600; font-size:0.84rem; cursor:pointer; padding:8px; }
+    .kit-btn.done { background:var(--green-bg); border-color:var(--green); color:var(--green); }
+    .toast { text-align:center; font-size:0.82rem; color:var(--green); font-weight:600; min-height:18px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hdr">
+      <h1>MELATTUR MARATHON 2026</h1>
+      <p>Official Runner Pass Verification • Run For a Drug Free Tomorrow</p>
+    </div>
+    <div class="card" id="statusCard">
+      <p style="margin:0;color:var(--muted);">Verifying pass...</p>
+    </div>
+  </div>
+
+  <script>
+    (async function () {
+      const card = document.getElementById("statusCard");
+      const token = new URLSearchParams(location.search).get("t") || "";
+      if (!token) {
+        card.innerHTML = `<span class="badge badge-invalid">INVALID PASS</span><p>Missing verification token.</p>`;
+        return;
+      }
+
+      function esc(s) {
+        return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      }
+
+      function getCsrf() {
+        const m = document.cookie.match(/(?:^|;\s*)mm26_csrf=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : "";
+      }
+
+      try {
+        const res = await fetch(`/api/verify?t=${encodeURIComponent(token)}`, { credentials: "same-origin" });
+        const data = await res.json();
+        if (!res.ok || !data.valid) {
+          card.innerHTML = `<span class="badge badge-invalid">INVALID OR REVOKED PASS</span><p style="margin-top:10px;">${esc(data.error || "Pass not found.")}</p>`;
+          return;
+        }
+
+        const ev = data.event || {};
+        card.innerHTML = `
+          <span class="badge badge-valid">✓ VALID RUNNER PASS</span>
+          <div class="bib">BIB #${esc(data.bibNumber)}</div>
+          <div class="row"><span class="lbl">Participant</span><strong>${esc(data.name)}</strong></div>
+          <div class="row"><span class="lbl">Category</span><strong>${esc(data.category)}</strong></div>
+          <div class="row"><span class="lbl">Jersey Size</span><strong>${esc(data.jerseySize || "Pending")}</strong></div>
+          ${data.team ? `<div class="row"><span class="lbl">Team / Club</span><strong>${esc(data.team)}</strong></div>` : ""}
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:0.82rem;color:var(--muted);">
+            <div><strong>${esc(ev.date || "SUNDAY, 20 DECEMBER 2026")}</strong></div>
+            <div>${esc(ev.reportingTime || "Reporting: 6:30 AM")} • ${esc(ev.flagOffTime || "Flag-off: 7:00 AM onwards")}</div>
+            <div>${esc(ev.venue || "Melattur, Malappuram, Kerala")}</div>
+          </div>
+          ${data.canEditKit ? `
+            <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+              <strong style="font-size:0.88rem;">Staff Kit Distribution (${esc(data.role)})</strong>
+              <div class="kit-grid" id="kitGrid"></div>
+              <div class="toast" id="kitToast"></div>
+            </div>
+          ` : ""}
+        `;
+
+        if (data.canEditKit) {
+          let curVersion = data.version;
+          const dist = data.distribution || {};
+          const items = [
+            ["physicalBib", "Physical BIB"],
+            ["jersey", "Jersey"],
+            ["food", "Food"],
+            ["medal", "Medal"],
+            ["certificate", "Certificate"],
+          ];
+          const grid = document.getElementById("kitGrid");
+          const toast = document.getElementById("kitToast");
+
+          function renderKit() {
+            grid.innerHTML = items.map(([k, lbl]) => {
+              const done = dist[k]?.status === "done";
+              return `<button type="button" class="kit-btn ${done ? "done" : ""}" data-k="${k}">${done ? "✓ " : ""}${lbl}</button>`;
+            }).join("");
+          }
+          renderKit();
+
+          grid.addEventListener("click", async (e) => {
+            const btn = e.target.closest("[data-k]");
+            if (!btn) return;
+            const k = btn.dataset.k;
+            const cur = dist[k]?.status === "done";
+            if (cur && !confirm("Revert this item back to pending?")) return;
+            const next = cur ? "pending" : "done";
+            const r = await fetch("/api/race", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrf() },
+              body: JSON.stringify({ op: "update_distribution", runnerId: data.runnerId, item: k, status: next, expectedVersion: curVersion }),
+            });
+            const out = await r.json();
+            if (r.ok && out.ok) {
+              curVersion = out.version ?? out.raceState?.version ?? curVersion + 1;
+              dist[k] = { status: next };
+              renderKit();
+              toast.textContent = `Saved: ${k} → ${next}`;
+            } else {
+              toast.style.color = "var(--red)";
+              toast.textContent = out.error || "Save failed";
+            }
+          });
+        }
+      } catch {
+        card.innerHTML = `<span class="badge badge-invalid">VERIFICATION ERROR</span><p>Could not reach server.</p>`;
+      }
+    })();
+  </script>
+</body>
+</html>
