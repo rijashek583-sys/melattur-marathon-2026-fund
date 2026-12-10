@@ -162,6 +162,7 @@ async function saveLedgerWithVersion(ledger, expectedVersion) {
 module.exports = {
   hasRedis,
   getStorageMode,
+  redisCmd,
   redisGet,
   redisSet,
   redisSetEx,

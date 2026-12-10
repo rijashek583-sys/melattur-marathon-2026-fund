@@ -86,6 +86,7 @@ html, body {
 
 .side-nav {
   flex: 1;
+  overflow-y: auto;
   padding: 12px 10px;
   display: flex;
   flex-direction: column;
