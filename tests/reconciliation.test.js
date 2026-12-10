@@ -23,17 +23,17 @@ console.log({
   addedRunners: ledger.addedRunners.length,
 });
 
-// Assert exact Section 8 Reconciliation Targets (in integer paise)
-assert.strictEqual(dash.totalParticipants, 238);
-assert.strictEqual(dash.completedEntries, 198);
+// Assert exact Group-Only Reconciliation Targets (in integer paise)
+assert.strictEqual(dash.totalParticipants, 234);
+assert.strictEqual(dash.completedEntries, 194);
 assert.strictEqual(dash.pendingEntries, 40);
-assert.strictEqual(dash.platformApplicableCount, 198);
+assert.strictEqual(dash.platformApplicableCount, 194);
 assert.strictEqual(dash.platformExemptedCount, 40);
-assert.strictEqual(dash.totalReceivedPaise, 7324824);      // ₹73,248.24
+assert.strictEqual(dash.totalReceivedPaise, 7193496);      // ₹71,934.96
 assert.strictEqual(dash.totalExpensesPaise, 2500000);      // ₹25,000.00
-assert.strictEqual(dash.currentCashBalancePaise, 4824824); // ₹48,248.24
-assert.strictEqual(dash.totalPlatformFeePaise, 560736);    // ₹5,607.36
-assert.strictEqual(dash.netAvailableFundPaise, 4264088);   // ₹42,640.88
+assert.strictEqual(dash.currentCashBalancePaise, 4693496); // ₹46,934.96
+assert.strictEqual(dash.totalPlatformFeePaise, 549408);    // ₹5,494.08
+assert.strictEqual(dash.netAvailableFundPaise, 4144088);   // ₹41,440.88
 
 // Assert Knight Riders combined = 23 participants, ₹7,551.96
 const kr = dash.teamRows.filter((t) => t.name.startsWith("Knight Riders"));

@@ -81,13 +81,13 @@ async function run() {
   const backup = JSON.parse(fs.readFileSync("backups/prod-backup-pre-upgrade.json", "utf8"));
   const ledger = migrateLegacyToPro(backup);
   const d1 = Finance.computeDashboard(ledger);
-  assert.strictEqual(d1.totalReceivedPaise, 7324824);
+  assert.strictEqual(d1.totalReceivedPaise, 7193496);
   assert.strictEqual(d1.totalExpensesPaise, 2500000);
-  assert.strictEqual(d1.currentCashBalancePaise, 4824824);
-  assert.strictEqual(d1.totalPlatformFeePaise, 560736);
-  assert.strictEqual(d1.netAvailableFundPaise, 4264088);
-  assert.strictEqual(d1.totalParticipants, 238);
-  assert.strictEqual(d1.completedEntries, 198);
+  assert.strictEqual(d1.currentCashBalancePaise, 4693496);
+  assert.strictEqual(d1.totalPlatformFeePaise, 549408);
+  assert.strictEqual(d1.netAvailableFundPaise, 4144088);
+  assert.strictEqual(d1.totalParticipants, 234);
+  assert.strictEqual(d1.completedEntries, 194);
   assert.strictEqual(d1.pendingEntries, 40);
 
   // 4. HttpOnly, SameSite=Strict Cookie Auth + CSRF + RBAC

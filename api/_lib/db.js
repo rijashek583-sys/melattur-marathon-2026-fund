@@ -93,6 +93,24 @@ async function loadLedger() {
     const pro = await redisGet(PRO_REDIS_KEY);
     if (pro && pro.schemaVersion === 3) {
       if (typeof pro.version !== "number") pro.version = 1;
+      if (!pro.groupOnlyMigrated) {
+        pro.teams = (pro.teams || []).filter((t) => t.id !== "team-12" && !String(t.name || "").toLowerCase().includes("individual reg"));
+        pro.transactions = (pro.transactions || []).filter((tx) => tx.teamId !== "team-12");
+        pro.addedRunners = [];
+        pro.groupOnlyMigrated = true;
+        pro.version += 1;
+        await redisSet(PRO_REDIS_KEY, pro);
+        await appendImmutableAudit({
+          id: `aud-${Date.now()}`,
+          actorRole: "system",
+          actorName: "migration",
+          action: "REMOVE_INDIVIDUAL_REGISTRATIONS_GROUP_ONLY",
+          entityType: "ledger",
+          entityId: "prod_main",
+          details: { removedTeamId: "team-12", remainingTeams: pro.teams.length },
+          createdAt: new Date().toISOString(),
+        });
+      }
       return pro;
     }
 
