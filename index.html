@@ -526,7 +526,27 @@
 
         <!-- RACE MANAGEMENT: 7. RACE REPORTS -->
         <section id="sec-race-reports" class="section">
-          <div class="reports-grid" id="raceReportsGrid"></div>
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-head">
+              <div>
+                <h2>Race Reports Preview &amp; Export</h2>
+                <p class="muted">Select a report to view live data on screen, then download Excel or CSV</p>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="btnActiveRepXlsx">Download Excel (.xlsx)</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnActiveRepCsv">Download CSV</button>
+              </div>
+            </div>
+            <div class="subtab-bar" id="raceReportPills" style="margin-bottom:0;"></div>
+          </div>
+
+          <div class="card table-card">
+            <div class="card-head" style="padding:14px 16px;margin-bottom:0;border-bottom:1px solid var(--border);">
+              <h2 id="activeReportTitle">Complete Runner Master List</h2>
+              <span class="pill" id="activeReportCount">0 rows</span>
+            </div>
+            <div class="table-wrap" id="activeReportTableWrap"></div>
+          </div>
         </section>
       </main>
     </div>

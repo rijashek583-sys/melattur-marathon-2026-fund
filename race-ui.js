@@ -6,6 +6,7 @@
   let volunteerRunners = [];
   let dirPage = 1;
   const PAGE_SIZE = 50;
+  let activeReportKind = "master";
 
   let pendingWorkbook = null;
   let pendingRawRows = [];
@@ -696,15 +697,39 @@
   }
 
   function renderReports() {
-    document.getElementById("raceReportsGrid").innerHTML = RACE_REPORTS.map(([kind, title]) => `
-      <div class="card report-card">
-        <h3>${app().esc(title)}</h3>
-        <div style="display:flex;gap:6px;margin-top:auto;">
-          <button type="button" class="btn btn-primary btn-sm" data-race-rep="${kind}" data-rep-fmt="xlsx">Excel (.xlsx)</button>
-          <button type="button" class="btn btn-outline btn-sm" data-race-rep="${kind}" data-rep-fmt="csv">CSV</button>
-        </div>
-      </div>
+    const pillsEl = document.getElementById("raceReportPills");
+    if (!pillsEl) return;
+
+    pillsEl.innerHTML = RACE_REPORTS.map(([kind, title]) => `
+      <button type="button" class="subtab-btn ${kind === activeReportKind ? "active" : ""}" data-select-rep="${kind}">
+        ${app().esc(title)}
+      </button>
     `).join("");
+
+    const activeMeta = RACE_REPORTS.find(([k]) => k === activeReportKind) || RACE_REPORTS[0];
+    document.getElementById("activeReportTitle").textContent = activeMeta[1];
+
+    const { headers, rows } = buildReportRows(activeReportKind);
+    document.getElementById("activeReportCount").textContent = `${rows.length} rows`;
+
+    const wrap = document.getElementById("activeReportTableWrap");
+    if (rows.length === 0) {
+      wrap.innerHTML = `<div style="padding:16px;"><p class="muted">No records in this report yet. Import runners in Excel Management first.</p></div>`;
+      return;
+    }
+
+    const previewRows = rows.slice(0, 200);
+    wrap.innerHTML = `
+      <table class="table">
+        <thead>
+          <tr>${headers.map((h) => `<th>${app().esc(h)}</th>`).join("")}</tr>
+        </thead>
+        <tbody>
+          ${previewRows.map((r) => `<tr>${r.map((c) => `<td>${app().esc(c)}</td>`).join("")}</tr>`).join("")}
+        </tbody>
+      </table>
+      ${rows.length > 200 ? `<div style="padding:10px 14px;" class="muted">Showing first 200 of ${rows.length} rows on screen. Download Excel/CSV for all ${rows.length} rows.</div>` : ""}
+    `;
   }
 
   // Event Wiring
@@ -874,8 +899,18 @@
     const repBtn = e.target.closest("[data-race-rep]");
     if (repBtn) {
       exportReportFile(repBtn.dataset.raceRep, repBtn.dataset.repFmt);
+      return;
+    }
+
+    const selRepBtn = e.target.closest("[data-select-rep]");
+    if (selRepBtn) {
+      activeReportKind = selRepBtn.dataset.selectRep;
+      renderReports();
     }
   });
+
+  document.getElementById("btnActiveRepXlsx")?.addEventListener("click", () => exportReportFile(activeReportKind, "xlsx"));
+  document.getElementById("btnActiveRepCsv")?.addEventListener("click", () => exportReportFile(activeReportKind, "csv"));
 
   window.MarathonRaceUI = { load };
 })();
