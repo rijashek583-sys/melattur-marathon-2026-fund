@@ -603,7 +603,7 @@
 
   function buildPassCaption(runner, ev) {
     const lines = [
-      `🏃 *Melattur Marathon 2026 — Runner Pass*`,
+      `*Melattur Marathon 2026 — Official Runner Pass*`,
       ``,
       `Name: *${runner.name || "Runner"}*`,
       `BIB: *${runner.bibNumber}*`,
@@ -612,9 +612,9 @@
     if (runner.jerseySize) lines.push(`Jersey Size: ${runner.jerseySize}`);
     if (runner.team) lines.push(`Team: ${runner.team}`);
     lines.push(``);
-    lines.push(`📅 ${ev?.date || "Sunday, 20 December 2026"}`);
-    lines.push(`⏰ ${ev?.reportingTime || "Reporting: 6:00 AM"} | 🏁 ${ev?.flagOffTime || "Flag-off: 6:30 AM onwards"}`);
-    lines.push(`📍 ${ev?.venue || "Melattur, Malappuram, Kerala"}`);
+    lines.push(`Date: ${ev?.date || "Sunday, 20 December 2026"}`);
+    lines.push(`${ev?.reportingTime || "Reporting: 6:00 AM"} | ${ev?.flagOffTime || "Flag-off: 6:30 AM onwards"}`);
+    lines.push(`Venue: ${ev?.venue || "Melattur, Malappuram, Kerala"}`);
     lines.push(`Please carry this pass for race kit collection.`);
     return lines.join("\n");
   }
