@@ -708,6 +708,22 @@ html, body {
   color: var(--white);
 }
 
+/* Category Colors (Women & Kids share the same Pink/Rose color) */
+.cat-open, .bib-badge.cat-open { background: #1D4ED8; color: #FFFFFF; }
+.cat-men, .bib-badge.cat-men { background: #047857; color: #FFFFFF; }
+.cat-women-kids, .bib-badge.cat-women-kids { background: #BE185D; color: #FFFFFF; }
+.cat-veterans, .bib-badge.cat-veterans { background: #EA580C; color: #FFFFFF; }
+.cat-other, .bib-badge.cat-other { background: #475569; color: #FFFFFF; }
+
+.cat-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .runner-link-btn {
   background: transparent;
   border: none;

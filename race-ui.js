@@ -115,7 +115,7 @@
     document.getElementById("dirTotalBadge").textContent = `${runners.length} Runners`;
     const bibBadge = document.getElementById("dirBibStateBadge");
     if (raceState?.settings?.bibLocked) {
-      bibBadge.textContent = `BIB Locked (Next ${R.formatBib(raceState.settings.nextBibNumber)})`;
+      bibBadge.textContent = "BIB Locked";
       bibBadge.className = "pill pill-green";
     } else {
       bibBadge.textContent = "BIB Unlocked";
@@ -220,15 +220,16 @@
               .filter(Boolean)
               .join(" • ");
             const waAttempted = (r.whatsappAttempts || []).length > 0;
+            const catCfg = R.getCategoryConfig(r.category);
             return `
           <tr>
-            <td><span class="bib-badge ${r.bibNumber ? "assigned" : ""}">${app().esc(r.bibNumber || "—")}</span></td>
+            <td><span class="bib-badge ${r.bibNumber ? `assigned ${catCfg.colorClass}` : ""}">${app().esc(r.bibNumber || "—")}</span></td>
             <td>
               ${!isVolunteer() ? `<button type="button" class="runner-link-btn" data-edit-race-runner="${r.id}">${app().esc(r.name)}</button>` : `<strong>${app().esc(r.name)}</strong>`}
               ${r.needsResend ? `<span class="pill pill-red" style="margin-left:4px;">Resend</span>` : ""}
               ${flagText ? `<div class="muted" style="color:var(--red);font-size:0.7rem;">⚠ ${app().esc(flagText)}</div>` : ""}
             </td>
-            <td>${app().esc(r.category || "—")}</td>
+            <td><span class="cat-pill ${catCfg.colorClass}">${app().esc(r.category || "—")}</span></td>
             <td class="num"><strong>${r.jerseySize || "—"}</strong></td>
             <td class="ctr">
               <div style="display:inline-flex;align-items:center;gap:5px;">
@@ -265,13 +266,15 @@
     document.getElementById("dirMobileList").innerHTML = slice.length
       ? slice
           .map(
-            (r) => `
+            (r) => {
+              const catCfg = R.getCategoryConfig(r.category);
+              return `
         <div class="card">
           <div class="card-head" style="margin-bottom:6px;">
             <div>
-              <span class="bib-badge ${r.bibNumber ? "assigned" : ""}">${app().esc(r.bibNumber || "—")}</span>
+              <span class="bib-badge ${r.bibNumber ? `assigned ${catCfg.colorClass}` : ""}">${app().esc(r.bibNumber || "—")}</span>
               <strong style="margin-left:6px;">${app().esc(r.name)}</strong>
-              <div class="muted" style="margin-top:4px;">${app().esc(r.category)} • Jersey: <strong>${r.jerseySize || "Unmapped"}</strong></div>
+              <div class="muted" style="margin-top:4px;"><span class="cat-pill ${catCfg.colorClass}">${app().esc(r.category)}</span> • Jersey: <strong>${r.jerseySize || "Unmapped"}</strong></div>
             </div>
             ${isAdmin() ? `<div style="display:flex;gap:4px;"><button type="button" class="btn btn-orange btn-sm" data-wa-runner="${r.id}">WA</button><button type="button" class="btn btn-outline btn-sm" data-edit-race-runner="${r.id}">Edit</button></div>` : ""}
           </div>
@@ -287,7 +290,8 @@
             }).join("")}
           </div>
         </div>
-      `
+      `;
+            }
           )
           .join("")
       : `<div class="card"><p class="muted">No matching runners found.</p></div>`;
@@ -450,11 +454,11 @@
 
     const preview = R.generateBibPreview(runners, raceState.settings.categoryOrder, 1, "source");
     const html = `
-      <p class="muted" style="margin:0;">Category-wise continuous numbering starting from <strong>001</strong> (preserving Excel source order):</p>
+      <p class="muted" style="margin:0;">Category-wise BIB ranges (Open: 1001+, Men: 2001+, Women: 3001+, Kids: 4001+, Veterans: 5001+):</p>
       <div class="list-stack">
         ${preview.ranges.map((rng) => `
           <div class="list-row">
-            <span><strong>${app().esc(rng.category)}</strong> (${rng.count})</span>
+            <span><span class="cat-pill ${rng.colorClass}">${app().esc(rng.category)}</span> (${rng.count})</span>
             <strong>BIB ${rng.startBib} – ${rng.endBib}</strong>
           </div>
         `).join("")}

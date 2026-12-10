@@ -195,8 +195,14 @@ module.exports = async (req, res) => {
 
         let bibNumber = null;
         if (raceState.settings.bibLocked) {
-          bibNumber = Race.formatBib(raceState.settings.nextBibNumber);
-          raceState.settings.nextBibNumber += 1;
+          if (!raceState.settings.categoryNextBib) raceState.settings.categoryNextBib = {};
+          const alloc = Race.allocateNextBibForCategory(
+            clean.category,
+            [...raceState.runners, ...importedRunners],
+            raceState.settings.categoryNextBib
+          );
+          bibNumber = alloc.bibNumber;
+          raceState.settings.categoryNextBib[alloc.catKey] = alloc.nextForCat;
         }
 
         // Only allow known/configured categories in categoryOrder; unknown categories remain flagged for manual mapping
@@ -268,6 +274,7 @@ module.exports = async (req, res) => {
       }
       raceState.settings.bibLocked = false;
       raceState.settings.nextBibNumber = 1;
+      raceState.settings.categoryNextBib = {};
       auditEntry = { action: "RESET_BIB_CYCLE", entityType: "settings", entityId: "bib", details: { nextBibNumber: 1 } };
     } else if (op === "generate_bibs") {
       if (raceState.settings.bibLocked) {
@@ -288,6 +295,7 @@ module.exports = async (req, res) => {
         if (map.has(r.id)) r.bibNumber = map.get(r.id);
       });
       raceState.settings.nextBibNumber = preview.nextBibNumber;
+      raceState.settings.categoryNextBib = preview.categoryNextBib;
       if (body.lock === true) {
         raceState.settings.bibLocked = true;
       }
@@ -311,8 +319,14 @@ module.exports = async (req, res) => {
 
       let bibNumber = null;
       if (raceState.settings.bibLocked) {
-        bibNumber = Race.formatBib(raceState.settings.nextBibNumber);
-        raceState.settings.nextBibNumber += 1;
+        if (!raceState.settings.categoryNextBib) raceState.settings.categoryNextBib = {};
+        const alloc = Race.allocateNextBibForCategory(
+          clean.category,
+          raceState.runners,
+          raceState.settings.categoryNextBib
+        );
+        bibNumber = alloc.bibNumber;
+        raceState.settings.categoryNextBib[alloc.catKey] = alloc.nextForCat;
       }
       const runner = {
         id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,

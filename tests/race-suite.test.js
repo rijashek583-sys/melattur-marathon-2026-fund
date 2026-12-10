@@ -97,7 +97,7 @@ async function run() {
   assert.strictEqual(imp2.statusCode, 200);
   assert.strictEqual(imp2.body.raceState.runners.length, 646);
 
-  // 5-7. Generate category-wise continuous BIBs from 001 & Lock
+  // 5-7. Generate category-wise BIBs (Open: 1001+, Men: 2001+, Women: 3001+, Kids: 4001+, Veterans: 5001+) & Lock
   const lockRes = mockRes();
   await raceHandler({
     method: "POST",
@@ -106,12 +106,29 @@ async function run() {
   }, lockRes);
   assert.strictEqual(lockRes.statusCode, 200);
   assert.strictEqual(lockRes.body.raceState.settings.bibLocked, true);
-  assert.strictEqual(lockRes.body.raceState.settings.nextBibNumber, 647);
 
-  const bibs = lockRes.body.raceState.runners.map((r) => r.bibNumber);
+  const runnersAfterLock = lockRes.body.raceState.runners;
+  const bibs = runnersAfterLock.map((r) => r.bibNumber);
   assert.strictEqual(new Set(bibs).size, 646); // 100% unique
-  assert.ok(bibs.includes("001"));
-  assert.ok(bibs.includes("646"));
+
+  const openBibs = runnersAfterLock.filter((r) => r.category === "10 KM - Open Run").map((r) => Number(r.bibNumber));
+  const menBibs = runnersAfterLock.filter((r) => r.category === "5 KM - Men").map((r) => Number(r.bibNumber));
+  const womenBibs = runnersAfterLock.filter((r) => r.category === "5 KM - Women").map((r) => Number(r.bibNumber));
+  const kidsBibs = runnersAfterLock.filter((r) => r.category === "Kids - 5 KM").map((r) => Number(r.bibNumber));
+  const vetBibs = runnersAfterLock.filter((r) => r.category === "Veterans 45+").map((r) => Number(r.bibNumber));
+
+  assert.strictEqual(Math.min(...openBibs), 1001);
+  assert.strictEqual(Math.min(...menBibs), 2001);
+  assert.strictEqual(Math.min(...womenBibs), 3001);
+  assert.strictEqual(Math.min(...kidsBibs), 4001);
+  assert.strictEqual(Math.min(...vetBibs), 5001);
+
+  // Verify Women & Kids share the exact same color class, while others are distinct
+  assert.strictEqual(Race.getCategoryConfig("5 KM - Women").colorClass, "cat-women-kids");
+  assert.strictEqual(Race.getCategoryConfig("Kids - 5 KM").colorClass, "cat-women-kids");
+  assert.strictEqual(Race.getCategoryConfig("10 KM - Open Run").colorClass, "cat-open");
+  assert.strictEqual(Race.getCategoryConfig("5 KM - Men").colorClass, "cat-men");
+  assert.strictEqual(Race.getCategoryConfig("Veterans 45+").colorClass, "cat-veterans");
 
   // 8-13. Edit runner name, phone, numeric jersey, DOB, and race category WITHOUT changing BIB
   const target = lockRes.body.raceState.runners[0];
