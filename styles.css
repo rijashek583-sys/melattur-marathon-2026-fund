@@ -597,6 +597,211 @@ html, body {
   border-color: var(--navy);
 }
 
+/* Single-Page Runner Directory */
+.dir-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.compact-stats-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.cstat {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+.cstat span { color: var(--muted); font-weight: 500; }
+.cstat strong { color: var(--navy); font-weight: 700; font-variant-numeric: tabular-nums; }
+.cstat.done strong { color: var(--green); }
+
+.export-menu-wrap { position: relative; }
+.export-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 220px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(13, 27, 62, 0.16);
+  padding: 4px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+}
+.export-menu[hidden] { display: none; }
+.export-item {
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+}
+.export-item:hover { background: var(--bg); }
+
+.collapse-toggle {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--navy);
+  cursor: pointer;
+}
+
+.table-scroll-sticky {
+  max-height: 64vh;
+  overflow: auto;
+}
+
+.table-compact th, .table-compact td {
+  padding: 7px 8px;
+  font-size: 0.8rem;
+}
+
+.table-compact thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #F8FAFC;
+  border-bottom: 1px solid var(--border);
+}
+
+.table-compact th.ctr, .table-compact td.ctr { text-align: center; }
+
+.bib-badge {
+  display: inline-block;
+  font-weight: 700;
+  font-size: 0.84rem;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #F1F5F9;
+  color: var(--navy);
+  font-variant-numeric: tabular-nums;
+}
+.bib-badge.assigned {
+  background: var(--navy);
+  color: var(--white);
+}
+
+.runner-link-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--navy);
+  cursor: pointer;
+  text-align: left;
+}
+.runner-link-btn:hover { color: var(--orange); text-decoration: underline; }
+
+.dist-check {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+/* Right-Side Runner Details Drawer */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 27, 62, 0.45);
+  z-index: 75;
+  display: flex;
+  justify-content: flex-end;
+}
+.drawer-backdrop[hidden] { display: none; }
+
+.right-drawer {
+  width: 100%;
+  max-width: 480px;
+  height: 100dvh;
+  background: var(--white);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -8px 0 28px rgba(13, 27, 62, 0.2);
+}
+
+.drawer-head {
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--white);
+}
+.drawer-head h3 { margin: 0; font-size: 1rem; color: var(--navy); }
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+/* Mobile Touch-Friendly Runner Cards */
+.mobile-kit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mobile-check-tile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #F8FAFC;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  min-height: 44px;
+}
+.mobile-check-tile.done {
+  background: var(--green-bg);
+  border-color: var(--green);
+  color: var(--green);
+}
+.mobile-check-tile input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
+
 /* Responsive */
 @media (min-width: 900px) {
   .desktop-only { display: block; }

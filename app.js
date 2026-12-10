@@ -128,7 +128,7 @@
     if (role === "volunteer") {
       applyRoleUI();
       headerSyncPill.textContent = "Synced";
-      switchSection("race-kit");
+      switchSection("race-directory");
       if (window.MarathonRaceUI) await window.MarathonRaceUI.load();
       return;
     }
@@ -216,13 +216,7 @@
     actions: "Pending Actions",
     reports: "Reports",
     settings: "Settings",
-    "race-overview": "Race Overview",
-    "race-excel": "Excel Management",
     "race-directory": "Runner Directory",
-    "race-bib": "BIB Management",
-    "race-whatsapp": "WhatsApp Distribution",
-    "race-kit": "Race Kit Distribution",
-    "race-reports": "Race Reports",
   };
 
   function switchSection(sec) {
