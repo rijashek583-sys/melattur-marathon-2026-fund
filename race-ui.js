@@ -601,15 +601,108 @@
     };
   }
 
+  function buildPassCaption(runner, ev) {
+    const lines = [
+      `🏃 *Melattur Marathon 2026 — Runner Pass*`,
+      ``,
+      `Name: *${runner.name || "Runner"}*`,
+      `BIB: *${runner.bibNumber}*`,
+      `Category: ${runner.category || "Open"}`,
+    ];
+    if (runner.jerseySize) lines.push(`Jersey Size: ${runner.jerseySize}`);
+    if (runner.team) lines.push(`Team: ${runner.team}`);
+    lines.push(``);
+    lines.push(`📅 ${ev?.date || "Sunday, 20 December 2026"}`);
+    lines.push(`⏰ ${ev?.reportingTime || "Reporting: 6:00 AM"} | 🏁 ${ev?.flagOffTime || "Flag-off: 6:30 AM onwards"}`);
+    lines.push(`📍 ${ev?.venue || "Melattur, Malappuram, Kerala"}`);
+    lines.push(`Please carry this pass for race kit collection.`);
+    return lines.join("\n");
+  }
+
+  function downloadCanvasBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function shareRunnerPassWithWhatsApp(r, existingCanvas) {
+    if (!r || !r.bibNumber) {
+      app().showToast("Assign a BIB number before sending Runner Pass.");
+      return;
+    }
+    const PassCard = window.MarathonPassCard;
+    if (!PassCard) {
+      app().showToast("Pass card generator not loaded.");
+      return;
+    }
+    const eventInfo = raceState?.settings?.eventInfo || R.DEFAULT_EVENT_INFO;
+    const verifyUrl = `${location.origin}/verify?t=${encodeURIComponent(r.qrToken || "")}`;
+    const canvas = existingCanvas || document.createElement("canvas");
+    if (!existingCanvas) {
+      await PassCard.renderToCanvas(canvas, r, eventInfo, verifyUrl, window.qrcode);
+    }
+
+    const safeName = String(r.name || "Runner").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const filename = `Melattur_Marathon_2026_BIB_${r.bibNumber}_${safeName}.png`;
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png", 1.0));
+    if (!blob) {
+      app().showToast("Could not generate Runner Pass PNG.");
+      return;
+    }
+
+    const caption = buildPassCaption(r, eventInfo);
+    const file = new File([blob], filename, { type: "image/png" });
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+    // Mobile native file share when supported
+    if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: `Melattur Marathon 2026 — BIB ${r.bibNumber}`,
+          text: caption,
+        });
+        await mutateRace({ op: "log_whatsapp_attempt", runnerId: r.id });
+        app().showToast("Shared & marked WhatsApp Sent");
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+
+    // Desktop (or fallback): copy PNG to clipboard + open WhatsApp chat for runner's phone
+    let copied = false;
+    if (navigator.clipboard && window.ClipboardItem) {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      downloadCanvasBlob(blob, filename);
+    }
+
+    const phoneRes = R.normalizePhone(r.phone);
+    if (phoneRes.valid && phoneRes.normalized) {
+      const waUrl = `https://wa.me/${phoneRes.normalized}?text=${encodeURIComponent(caption)}`;
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+      await mutateRace({ op: "log_whatsapp_attempt", runnerId: r.id });
+      app().showToast(copied ? "Pass card copied! Press Ctrl+V in WhatsApp to attach & send." : "PNG downloaded & WhatsApp opened!");
+    } else {
+      app().showToast(copied ? "Pass copied to clipboard (missing/invalid phone)." : "Pass PNG downloaded (missing/invalid phone).");
+    }
+  }
+
   async function triggerWhatsAppHandoff(runnerId) {
     const r = raceState.runners.find((x) => x.id === runnerId);
     if (!r) return;
     if (!r.bibNumber) { app().showToast("Generate BIB numbers before sending WhatsApp."); return; }
-    const built = R.buildWhatsAppUrl(r, raceState.settings.waTemplate);
-    if (!built) { app().showToast("Invalid or missing phone number."); return; }
-    window.open(built.url, "_blank", "noopener,noreferrer");
-    await mutateRace({ op: "log_whatsapp_attempt", runnerId: r.id });
-    app().showToast(`WhatsApp opened for ${r.name}`);
+    await shareRunnerPassWithWhatsApp(r, null);
   }
 
   async function openRunnerPassModal(runnerId) {
@@ -658,89 +751,17 @@
       return new Promise((resolve) => canvas.toBlob(resolve, "image/png", 1.0));
     }
 
-    function downloadBlob(blob) {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
     document.getElementById("btnPassClose").onclick = () => app().closeModal();
     document.getElementById("btnPassDownload").onclick = async () => {
       const blob = await getPngBlob();
       if (blob) {
-        downloadBlob(blob);
+        downloadCanvasBlob(blob, filename);
         app().showToast("Runner Pass PNG downloaded");
       }
     };
 
-    function buildPassCaption(runner, ev) {
-      const lines = [
-        `🏃 *Melattur Marathon 2026 — Runner Pass*`,
-        ``,
-        `Name: *${runner.name || "Runner"}*`,
-        `BIB: *${runner.bibNumber}*`,
-        `Category: ${runner.category || "Open"}`,
-      ];
-      if (runner.jerseySize) lines.push(`Jersey Size: ${runner.jerseySize}`);
-      if (runner.team) lines.push(`Team: ${runner.team}`);
-      lines.push(``);
-      lines.push(`📅 ${ev?.date || "Sunday, 20 December 2026"} | ⏰ ${ev?.reportingTime || "Reporting: 6:30 AM"}`);
-      lines.push(`📍 ${ev?.venue || "Melattur, Malappuram, Kerala"}`);
-      lines.push(`Please carry this pass for race kit collection.`);
-      return lines.join("\n");
-    }
-
     document.getElementById("btnPassShareWa").onclick = async () => {
-      const blob = await getPngBlob();
-      if (!blob) return;
-
-      const file = new File([blob], filename, { type: "image/png" });
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      const caption = buildPassCaption(r, eventInfo);
-
-      // Mobile native file share when supported
-      if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: `Melattur Marathon 2026 — BIB ${r.bibNumber}`,
-            text: caption,
-          });
-          await mutateRace({ op: "log_whatsapp_attempt", runnerId: r.id });
-          app().showToast("Shared & marked WhatsApp Sent");
-          return;
-        } catch (err) {
-          if (err && err.name === "AbortError") return;
-        }
-      }
-
-      // Desktop: copy PNG to clipboard + open WhatsApp click-to-chat (paste with Ctrl+V)
-      let copied = false;
-      if (navigator.clipboard && window.ClipboardItem) {
-        try {
-          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-          copied = true;
-        } catch {
-          copied = false;
-        }
-      }
-
-      if (!copied) {
-        downloadBlob(blob);
-      }
-
-      const waPhone = R.normalizePhone(r.mobile);
-      if (waPhone) {
-        const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(caption)}`;
-        window.open(waUrl, "_blank", "noopener,noreferrer");
-        await mutateRace({ op: "log_whatsapp_attempt", runnerId: r.id });
-        app().showToast(copied ? "Pass copied! Press Ctrl+V in WhatsApp to send." : "PNG downloaded & WhatsApp opened!");
-      } else {
-        app().showToast(copied ? "Pass copied to clipboard (missing/invalid phone)." : "Pass PNG downloaded.");
-      }
+      await shareRunnerPassWithWhatsApp(r, canvas);
     };
   }
 
