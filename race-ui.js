@@ -603,10 +603,10 @@
 
   function buildPassCaption(runner, ev) {
     const lines = [
-      `*Melattur Marathon 2026 — Official Runner Pass*`,
+      `Melattur Marathon 2026 - Official Runner Pass`,
       ``,
-      `Name: *${runner.name || "Runner"}*`,
-      `BIB: *${runner.bibNumber}*`,
+      `Name: ${runner.name || "Runner"}`,
+      `BIB: ${runner.bibNumber}`,
       `Category: ${runner.category || "Open"}`,
     ];
     if (runner.jerseySize) lines.push(`Jersey Size: ${runner.jerseySize}`);
