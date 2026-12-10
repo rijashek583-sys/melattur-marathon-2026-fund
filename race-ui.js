@@ -676,12 +676,30 @@
       }
     };
 
+    function buildPassCaption(runner, ev) {
+      const lines = [
+        `🏃 *Melattur Marathon 2026 — Runner Pass*`,
+        ``,
+        `Name: *${runner.name || "Runner"}*`,
+        `BIB: *${runner.bibNumber}*`,
+        `Category: ${runner.category || "Open"}`,
+      ];
+      if (runner.jerseySize) lines.push(`Jersey Size: ${runner.jerseySize}`);
+      if (runner.team) lines.push(`Team: ${runner.team}`);
+      lines.push(``);
+      lines.push(`📅 ${ev?.date || "Sunday, 20 December 2026"} | ⏰ ${ev?.reportingTime || "Reporting: 6:30 AM"}`);
+      lines.push(`📍 ${ev?.venue || "Melattur, Malappuram, Kerala"}`);
+      lines.push(`Please carry this pass for race kit collection.`);
+      return lines.join("\n");
+    }
+
     document.getElementById("btnPassShareWa").onclick = async () => {
       const blob = await getPngBlob();
       if (!blob) return;
 
       const file = new File([blob], filename, { type: "image/png" });
       const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const caption = buildPassCaption(r, eventInfo);
 
       // Mobile native file share when supported
       if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -689,7 +707,7 @@
           await navigator.share({
             files: [file],
             title: `Melattur Marathon 2026 — BIB ${r.bibNumber}`,
-            text: `Official Runner Pass for ${r.name} (BIB ${r.bibNumber})`,
+            text: caption,
           });
           await mutateRace({ op: "log_whatsapp_attempt", runnerId: r.id });
           app().showToast("Shared & marked WhatsApp Sent");
@@ -714,9 +732,10 @@
         downloadBlob(blob);
       }
 
-      const built = R.buildWhatsAppUrl(r, raceState.settings.waTemplate);
-      if (built) {
-        window.open(built.url, "_blank", "noopener,noreferrer");
+      const waPhone = R.normalizePhone(r.mobile);
+      if (waPhone) {
+        const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(caption)}`;
+        window.open(waUrl, "_blank", "noopener,noreferrer");
         await mutateRace({ op: "log_whatsapp_attempt", runnerId: r.id });
         app().showToast(copied ? "Pass copied! Press Ctrl+V in WhatsApp to send." : "PNG downloaded & WhatsApp opened!");
       } else {
