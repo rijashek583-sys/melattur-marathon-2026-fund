@@ -180,7 +180,7 @@ html, body {
   max-width: 1240px;
   width: 100%;
   margin: 0 auto;
-  padding: 18px 14px 28px;
+  padding: 18px 14px 96px;
   flex: 1;
 }
 
@@ -641,20 +641,26 @@ html, body {
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.86rem;
+  font-size: 0.82rem;
 }
 
 .data-table th, .data-table td {
-  padding: 11px 12px;
+  padding: 9px 10px;
   border-bottom: 1px solid var(--border);
   text-align: left;
+  white-space: nowrap;
+}
+
+.data-table td:first-child {
+  white-space: normal;
+  min-width: 165px;
 }
 
 .data-table th {
   background: var(--surface-alt);
   font-weight: 700;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -1240,6 +1246,10 @@ html, body {
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 999px;
+}
+
+.m-badge-amber {
+  background: var(--amber);
 }
 
 /* Modal */

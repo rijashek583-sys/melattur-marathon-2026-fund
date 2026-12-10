@@ -82,9 +82,9 @@
             <p class="muted">Default per person: ₹300 Entry + ₹28.32 Platform = ₹328.32 • Edit any team for auto-calculation</p>
           </div>
           <div class="toolbar-controls">
-            <input type="search" id="teamSearch" class="input" placeholder="Search team / ടീം തിരയുക..." />
+            <input type="search" id="teamSearch" class="input" placeholder="Search team..." />
             <select id="teamStatusFilter" class="select">
-              <option value="all">All Statuses</option>
+              <option value="all">All Teams</option>
               <option value="Pending">Pending</option>
               <option value="Verify shortfall">Verify Shortfall</option>
               <option value="Received">Received</option>
@@ -99,17 +99,17 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Team / <span class="ml-th">ടീം</span></th>
-                  <th class="num">Runners</th>
+                  <th>Team</th>
+                  <th class="num">Run</th>
                   <th class="num">Free</th>
-                  <th class="num">Per Person (₹)</th>
-                  <th class="num">Original / Expected (₹)</th>
-                  <th class="num">Received (₹)</th>
-                  <th class="num">Shortfall (₹)</th>
-                  <th class="num">Platform (₹)</th>
-                  <th class="num">Net Fund (₹)</th>
+                  <th class="num">Rate</th>
+                  <th class="num">Expected</th>
+                  <th class="num">Received</th>
+                  <th class="num">Shortfall</th>
+                  <th class="num">Platform</th>
+                  <th class="num">Net</th>
                   <th>Status</th>
-                  <th>Action</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody id="teamsTableBody"></tbody>
@@ -285,12 +285,13 @@
     <nav class="mobile-nav mobile-nav-3" aria-label="Mobile Navigation">
       <button type="button" class="mobile-tab active" data-tab="fund">
         <span class="m-icon">💰</span>
-        <span class="m-label">1. Fund</span>
+        <span class="m-label">1. Funds</span>
+        <span class="m-badge m-badge-amber" id="mBadgeFund"></span>
       </button>
       <button type="button" class="mobile-tab" data-tab="actions">
         <span class="m-icon">✅</span>
         <span class="m-label">2. Actions</span>
-        <span class="m-badge" id="mBadgeActions">10</span>
+        <span class="m-badge" id="mBadgeActions"></span>
       </button>
       <button type="button" class="mobile-tab" data-tab="expenses">
         <span class="m-icon">🧾</span>
@@ -302,7 +303,7 @@
   <!-- Floating AI Assistant Button -->
   <button type="button" class="ai-fab" id="aiFab" aria-label="Open AI Chat Assistant">
     <span class="ai-fab-icon">✨</span>
-    <span class="ai-fab-text">AI Chat</span>
+    <span class="ai-fab-text">Ask AI</span>
   </button>
 
   <!-- ChatGPT-Style AI Assistant Drawer -->

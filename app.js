@@ -7,6 +7,7 @@
 
   // DOM Elements
   const badgeFund = document.getElementById("badgeFund");
+  const mBadgeFund = document.getElementById("mBadgeFund");
   const badgeActions = document.getElementById("badgeActions");
   const mBadgeActions = document.getElementById("mBadgeActions");
   const syncStatus = document.getElementById("syncStatus");
@@ -54,6 +55,71 @@
     return JSON.parse(JSON.stringify(INITIAL_DATA));
   }
 
+  function migrateState(target) {
+    let changed = false;
+    if (!target.meta) target.meta = {};
+    if (!Array.isArray(target.customActions)) { target.customActions = []; changed = true; }
+    if (!Array.isArray(target.addedRunners)) { target.addedRunners = []; changed = true; }
+
+    target.teams.forEach((t) => {
+      if (t.entryPerPerson === undefined) t.entryPerPerson = 300;
+      if (t.platformPerPerson === undefined) t.platformPerPerson = 28.32;
+    });
+    target.expenses.forEach((e) => {
+      if (e.qty === undefined) e.qty = 1;
+      if (e.rate === undefined) e.rate = e.amount;
+      if (!e.category) e.category = "Other";
+    });
+
+    const hasWandoorTeam = target.teams.some(
+      (t) => t.id === "team-13" || t.name.toLowerCase().includes("wandoor runners")
+    );
+    if (!hasWandoorTeam) {
+      target.teams.push({
+        id: "team-13",
+        name: "Wandoor Runners (Offline)",
+        runners: 32,
+        free: 0,
+        entryPerPerson: 300,
+        platformPerPerson: 0,
+        expected: 9600,
+        received: 9600,
+        platformPayable: 0,
+        status: "Received",
+        note: "Offline batch • No platform fee",
+      });
+      target.meta.wandoorBatchPaid = false;
+      changed = true;
+    }
+
+    const hasPoliceSep = target.teams.some(
+      (t) => t.id === "team-14" || t.name.toLowerCase().includes("police – separate") || t.name.toLowerCase().includes("police separate")
+    );
+    if (!hasPoliceSep) {
+      target.teams.push({
+        id: "team-14",
+        name: "Police – Separate (Offline)",
+        runners: 8,
+        free: 0,
+        entryPerPerson: 300,
+        platformPerPerson: 0,
+        expected: 2400,
+        received: 0,
+        platformPayable: 0,
+        status: "Pending",
+        note: "8 Police separate from Perinthalmanna • No platform fee",
+      });
+      changed = true;
+    }
+
+    if (target.meta.wandoorBatchPaid) {
+      target.meta.wandoorBatchPaid = false;
+      changed = true;
+    }
+
+    return changed;
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("melattur_marathon_2026_v1");
@@ -62,17 +128,7 @@
       if (!parsed || !Array.isArray(parsed.teams) || !Array.isArray(parsed.corrections)) {
         return cloneInitial();
       }
-      if (!Array.isArray(parsed.customActions)) parsed.customActions = [];
-      if (!Array.isArray(parsed.addedRunners)) parsed.addedRunners = [];
-      parsed.teams.forEach((t) => {
-        if (t.entryPerPerson === undefined) t.entryPerPerson = 300;
-        if (t.platformPerPerson === undefined) t.platformPerPerson = 28.32;
-      });
-      parsed.expenses.forEach((e) => {
-        if (e.qty === undefined) e.qty = 1;
-        if (e.rate === undefined) e.rate = e.amount;
-        if (!e.category) e.category = "Other";
-      });
+      migrateState(parsed);
       return parsed;
     } catch {
       return cloneInitial();
@@ -211,6 +267,11 @@
     badgeFund.textContent = m.pendingTeamCount;
     badgeFund.style.display = m.pendingTeamCount > 0 ? "inline-flex" : "none";
 
+    if (mBadgeFund) {
+      mBadgeFund.textContent = m.pendingTeamCount;
+      mBadgeFund.style.display = m.pendingTeamCount > 0 ? "inline-flex" : "none";
+    }
+
     badgeActions.textContent = m.totalPendingActions;
     badgeActions.style.display = m.totalPendingActions > 0 ? "inline-flex" : "none";
 
@@ -231,7 +292,7 @@
         <div class="kpi-label">Total Received</div>
         <div class="kpi-ml">ഇതുവരെ ലഭിച്ചത്</div>
         <div class="kpi-value">₹${fmt(m.totalReceived)}</div>
-        <div class="kpi-sub">${state.meta.wandoorBatchPaid ? "Includes Wandoor ₹9,600" : "Teams only"}</div>
+        <div class="kpi-sub">Across ${state.teams.length} teams</div>
       </div>
       <div class="kpi-card amber">
         <div class="kpi-label">Cash Balance</div>
@@ -1626,10 +1687,10 @@
       setSyncBadge("☁ Cloud Synced", "pill-emerald");
       if (json.data && json.data.state && Array.isArray(json.data.state.teams)) {
         state = json.data.state;
-        if (!Array.isArray(state.customActions)) state.customActions = [];
-        if (!Array.isArray(state.addedRunners)) state.addedRunners = [];
+        const migrated = migrateState(state);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         renderAll();
+        if (migrated) scheduleCloudSync();
       }
       if (json.data && Array.isArray(json.data.chatHistory) && json.data.chatHistory.length > 0) {
         chatHistory = json.data.chatHistory;
