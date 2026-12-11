@@ -372,7 +372,11 @@
                   <button type="button" class="export-item" data-race-export="wa-pending">WhatsApp Pending (.xlsx)</button>
                   <button type="button" class="export-item" data-race-export="dist-pending">Distribution Pending (.xlsx)</button>
                   <button type="button" class="export-item" data-race-export="completed">Completed Runners (.xlsx)</button>
+                  <button type="button" class="export-item admin-only" data-race-backup="download">Backup Race DB (.json)</button>
+                  <button type="button" class="export-item admin-only" data-race-backup="restore">Restore Race Backup (.json)</button>
+                  <button type="button" class="export-item admin-only" data-race-backup="auto">Restore Last Auto-Backup</button>
                 </div>
+                <input type="file" id="inputRestoreRaceBackup" accept=".json,application/json" hidden />
               </div>
             </div>
           </div>

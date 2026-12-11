@@ -88,6 +88,25 @@ module.exports = async (req, res) => {
     if (!session) return;
     try {
       const raceState = await raceDb.loadRaceState();
+      if (String(req.query?.backup || "") === "1") {
+        if (session.role !== "admin") {
+          return res.status(403).json({ ok: false, error: "Forbidden: Admin access required for full race backup." });
+        }
+        const auditLogs = await raceDb.getRaceAudits(1000);
+        const autoBackup = await raceDb.getAutoBackup();
+        return res.status(200).json({
+          ok: true,
+          backup: {
+            type: "mm26-race-backup",
+            schemaVersion: 1,
+            exportedAt: new Date().toISOString(),
+            raceState,
+            auditLogs,
+          },
+          hasAutoBackup: Boolean(autoBackup),
+          autoBackupSavedAt: autoBackup?.savedAt || null,
+        });
+      }
       const overview = Race.computeRaceOverview(raceState);
 
       if (session.role === "volunteer") {
@@ -183,16 +202,25 @@ module.exports = async (req, res) => {
         return res.status(400).json({ ok: false, error: "Maximum 2,000 runners per import batch" });
       }
 
-      const existingTickets = new Set(raceState.runners.map((r) => r.ticketId).filter(Boolean));
-      const existingRegs = new Set(raceState.runners.map((r) => r.registrationId).filter(Boolean));
+      const { cleanRows, duplicates } = Race.detectImportDuplicates(rows, raceState.runners);
+      if (cleanRows.length === 0 && duplicates.length > 0) {
+        return res.status(409).json({
+          ok: false,
+          error: `All ${duplicates.length} runner(s) have duplicate Ticket ID or Registration ID.`,
+          duplicates,
+        });
+      }
+
+      const existingTickets = new Set(raceState.runners.map((r) => String(r.ticketId || "").trim().toLowerCase()).filter(Boolean));
+      const existingRegs = new Set(raceState.runners.map((r) => String(r.registrationId || "").trim().toLowerCase()).filter(Boolean));
       const batchId = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const importedRunners = [];
 
-      rows.forEach((raw, idx) => {
+      cleanRows.forEach(({ raw, sourceRow }, idx) => {
         const clean = sanitizeRunnerInput(raw, { tickets: existingTickets, regs: existingRegs }, raceState.settings.categoryOrder);
         if (!clean.name) return;
-        if (clean.ticketId) existingTickets.add(clean.ticketId);
-        if (clean.registrationId) existingRegs.add(clean.registrationId);
+        if (clean.ticketId) existingTickets.add(clean.ticketId.toLowerCase());
+        if (clean.registrationId) existingRegs.add(clean.registrationId.toLowerCase());
 
         let bibNumber = null;
         if (raceState.settings.bibLocked) {
@@ -211,7 +239,7 @@ module.exports = async (req, res) => {
           id: `run-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
           qrToken: crypto.randomBytes(16).toString("hex"),
           batchId,
-          sourceRow: idx + 1,
+          sourceRow,
           bibNumber,
           ...clean,
           distribution: Race.createDefaultDistribution(),
@@ -232,6 +260,7 @@ module.exports = async (req, res) => {
         sheetName,
         runnerCount: importedRunners.length,
         flaggedCount: importedRunners.filter((r) => r.jerseyFlagged || r.warnings.length > 0).length,
+        skippedDuplicatesCount: duplicates.length,
         importedBy: session.name,
         importedAt: now,
       });
@@ -241,8 +270,9 @@ module.exports = async (req, res) => {
         action: "IMPORT_EXCEL_BATCH",
         entityType: "batch",
         entityId: batchId,
-        details: { filename, sheetName, count: importedRunners.length },
+        details: { filename, sheetName, count: importedRunners.length, skippedDuplicatesCount: duplicates.length },
       };
+      req._importMeta = { skippedDuplicatesCount: duplicates.length, duplicates };
     } else if (op === "delete_batch") {
       if (body.confirm !== true) {
         return res.status(400).json({ ok: false, error: "Explicit confirmation required to delete Excel batch" });
@@ -252,6 +282,8 @@ module.exports = async (req, res) => {
 
       const affected = raceState.runners.filter((r) => r.batchId === batch.id);
       const affectedBibCount = affected.filter((r) => r.bibNumber).length;
+
+      await raceDb.saveAutoBackup("delete_batch", raceState, await raceDb.getRaceAudits(500));
 
       raceState.runners = raceState.runners.filter((r) => r.batchId !== batch.id);
       raceState.batches = raceState.batches.filter((b) => b.id !== batch.id);
@@ -272,8 +304,9 @@ module.exports = async (req, res) => {
         return res.status(400).json({ ok: false, error: "Cannot reset BIB cycle while runners exist. Delete all batches first." });
       }
       if (body.confirm !== true) {
-        return res.status(400).json({ ok: false, error: "Explicit confirmation required to reset BIB counter to 001" });
+        return res.status(400).json({ ok: false, error: "Explicit confirmation required to reset BIB allocation cycle" });
       }
+      await raceDb.saveAutoBackup("reset_bib_cycle", raceState, await raceDb.getRaceAudits(500));
       raceState.settings.bibLocked = false;
       raceState.settings.nextBibNumber = 1;
       raceState.settings.categoryNextBib = {};
@@ -292,6 +325,13 @@ module.exports = async (req, res) => {
         1,
         sortWithin
       );
+      if (preview.unmappedRunners && preview.unmappedRunners.length > 0) {
+        return res.status(400).json({
+          ok: false,
+          error: `BIB generation blocked: ${preview.unmappedRunners.length} runner(s) have unknown/unmapped categories. Please map them before generating BIBs.`,
+          unmappedRunners: preview.unmappedRunners,
+        });
+      }
       const map = new Map(preview.assignments.map((a) => [a.runnerId, a.bibNumber]));
       raceState.runners.forEach((r) => {
         if (map.has(r.id)) r.bibNumber = map.get(r.id);
@@ -308,14 +348,14 @@ module.exports = async (req, res) => {
         details: { assignedCount: preview.assignments.length, locked: Boolean(body.lock), ranges: preview.ranges },
       };
     } else if (op === "add_runner") {
-      const existingTickets = new Set(raceState.runners.map((r) => r.ticketId).filter(Boolean));
-      const existingRegs = new Set(raceState.runners.map((r) => r.registrationId).filter(Boolean));
+      const existingTickets = new Set(raceState.runners.map((r) => String(r.ticketId || "").trim().toLowerCase()).filter(Boolean));
+      const existingRegs = new Set(raceState.runners.map((r) => String(r.registrationId || "").trim().toLowerCase()).filter(Boolean));
       const clean = sanitizeRunnerInput(body.runner || body, { tickets: existingTickets, regs: existingRegs }, raceState.settings.categoryOrder);
       if (!clean.name) return res.status(400).json({ ok: false, error: "Runner name is required" });
-      if (clean.ticketId && existingTickets.has(clean.ticketId)) {
+      if (clean.ticketId && existingTickets.has(clean.ticketId.toLowerCase())) {
         return res.status(409).json({ ok: false, error: `Duplicate Ticket ID: ${clean.ticketId}` });
       }
-      if (clean.registrationId && existingRegs.has(clean.registrationId)) {
+      if (clean.registrationId && existingRegs.has(clean.registrationId.toLowerCase())) {
         return res.status(409).json({ ok: false, error: `Duplicate Registration ID: ${clean.registrationId}` });
       }
 
@@ -405,6 +445,47 @@ module.exports = async (req, res) => {
         raceState.settings.waTemplate = body.waTemplate.slice(0, 2000);
       }
       auditEntry = { action: "UPDATE_RACE_SETTINGS", entityType: "settings", entityId: "race", details: {} };
+    } else if (op === "restore_race_backup") {
+      let backupObj = body.backup;
+      if (body.useAutoBackup === true) {
+        backupObj = await raceDb.getAutoBackup();
+        if (!backupObj) return res.status(404).json({ ok: false, error: "No automatic backup available." });
+      }
+      if (
+        !backupObj ||
+        backupObj.type !== "mm26-race-backup" ||
+        backupObj.schemaVersion !== 1 ||
+        !backupObj.raceState ||
+        !Array.isArray(backupObj.raceState.runners) ||
+        !Array.isArray(backupObj.raceState.batches) ||
+        !backupObj.raceState.settings
+      ) {
+        return res.status(400).json({ ok: false, error: "Invalid race backup file format." });
+      }
+      for (const r of backupObj.raceState.runners) {
+        if (!r || !r.id || !r.name) {
+          return res.status(400).json({ ok: false, error: "Corrupt runner record in backup file (missing id or name)." });
+        }
+      }
+      await raceDb.saveAutoBackup("pre_restore", raceState, await raceDb.getRaceAudits(500));
+      const restored = await raceDb.restoreRaceBackup(
+        backupObj.raceState,
+        Array.isArray(backupObj.auditLogs) ? backupObj.auditLogs : [],
+        expectedVersion
+      );
+      await raceDb.appendRaceAudit({
+        id: `raud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        actorRole: session.role,
+        actorName: session.name,
+        action: "RESTORE_RACE_BACKUP",
+        entityType: "backup",
+        entityId: "all",
+        details: { restoredRunners: restored.runners.length, restoredBatches: restored.batches.length },
+        createdAt: now,
+      });
+      const auditLogs = await raceDb.getRaceAudits(100);
+      const overview = Race.computeRaceOverview(restored);
+      return res.status(200).json({ ok: true, role: session.role, raceState: restored, overview, auditLogs });
     } else {
       return res.status(400).json({ ok: false, error: `Unknown race operation: ${op}` });
     }
@@ -431,7 +512,14 @@ module.exports = async (req, res) => {
 
     const auditLogs = await raceDb.getRaceAudits(100);
     const overview = Race.computeRaceOverview(saved);
-    return res.status(200).json({ ok: true, role: session.role, raceState: saved, overview, auditLogs });
+    return res.status(200).json({
+      ok: true,
+      role: session.role,
+      raceState: saved,
+      overview,
+      auditLogs,
+      ...(req._importMeta || {}),
+    });
   } catch (err) {
     const code = err.statusCode || 500;
     return res.status(code).json({ ok: false, error: err.message || "Race operation failed" });

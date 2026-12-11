@@ -317,7 +317,7 @@
     ["age", "Age", ["age"]],
     ["gender", "Gender", ["gender", "sex"]],
     ["category", "Race Category", ["category", "race", "event"]],
-    ["jerseyRaw", "Jersey Size (Numeric 28-48)", ["jersey", "tshirt", "t-shirt", "size"]],
+    ["jerseyRaw", "Jersey Size (Numeric 22-48)", ["jersey", "tshirt", "t-shirt", "size"]],
     ["team", "Team / Club", ["team", "club", "group"]],
     ["registrationId", "Registration ID", ["reg id", "registration id", "reg no"]],
     ["ticketId", "Ticket ID", ["ticket", "order id", "order"]],
@@ -414,32 +414,61 @@
           </div>
         `).join("")}
       </div>
-      <div class="muted" style="margin-bottom:10px;">Preview: ${pendingRawRows.slice(0, 3).map((r) => app().esc(r[autoMap.name || pendingHeaders[0]])).join(", ")}${pendingRawRows.length > 3 ? "..." : ""}</div>
+      <div class="muted" style="margin-bottom:8px;">Preview: ${pendingRawRows.slice(0, 3).map((r) => app().esc(r[autoMap.name || pendingHeaders[0]])).join(", ")}${pendingRawRows.length > 3 ? "..." : ""}</div>
+      <div id="mImportDupWarn" class="warn-banner" hidden style="margin-bottom:10px;padding:10px;border-radius:8px;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;font-size:0.8rem;"></div>
       <div class="modal-footer">
         <button type="button" class="btn btn-primary" id="btnDoModalImport">Import ${pendingRawRows.length} Runners</button>
       </div>
     `;
 
-    document.getElementById("mSheetSel")?.addEventListener("change", (e) => renderModalSheetPreview(e.target.value));
-    document.getElementById("btnToggleMapFields").onclick = () => {
-      const box = document.getElementById("mMappingBox");
-      box.hidden = !box.hidden;
-    };
-    document.getElementById("btnDoModalImport").onclick = async () => {
+    function getCurrentMappingAndRows() {
       const mapping = {};
       document.querySelectorAll(".modal-map-sel").forEach((sel) => { if (sel.value) mapping[sel.dataset.mapKey] = sel.value; });
-      if (!mapping.name) { app().showToast("Please map Full Name column."); return; }
       const mappedCols = new Set(Object.values(mapping));
-      const runners = pendingRawRows.map((row) => {
+      const mapped = pendingRawRows.map((row) => {
         const out = { extraFields: {} };
         Object.entries(mapping).forEach(([k, col]) => { out[k] = row[col]; });
         pendingHeaders.forEach((h) => { if (!mappedCols.has(h) && String(row[h] ?? "").trim() !== "") out.extraFields[h] = row[h]; });
         return out;
       });
-      await mutateRace({ op: "import_batch", filename: file.name, sheetName, runners });
+      return { mapping, mapped };
+    }
+
+    function refreshDuplicatePreview() {
+      const warnBox = document.getElementById("mImportDupWarn");
+      const btn = document.getElementById("btnDoModalImport");
+      if (!warnBox || !btn) return;
+      const { mapped } = getCurrentMappingAndRows();
+      const { cleanRows, duplicates } = R.detectImportDuplicates(mapped, raceState?.runners || []);
+      if (duplicates.length > 0) {
+        warnBox.hidden = false;
+        warnBox.innerHTML = `<strong>⚠ ${duplicates.length} Duplicate Registration(s) Detected (will be skipped, existing data preserved):</strong><ul style="margin:4px 0 0 16px;padding:0;max-height:110px;overflow-y:auto;">${duplicates.slice(0, 15).map((d) => `<li>Row ${d.rowIndex}: <strong>${app().esc(d.name)}</strong> — ${app().esc(d.reasons.join("; "))}</li>`).join("")}${duplicates.length > 15 ? `<li>...and ${duplicates.length - 15} more</li>` : ""}</ul>`;
+      } else {
+        warnBox.hidden = true;
+        warnBox.innerHTML = "";
+      }
+      btn.textContent = cleanRows.length > 0
+        ? `Import ${cleanRows.length} New Runner(s)${duplicates.length ? ` (Skip ${duplicates.length} Dup)` : ""}`
+        : `No New Runners to Import`;
+      btn.disabled = cleanRows.length === 0;
+    }
+
+    document.getElementById("mSheetSel")?.addEventListener("change", (e) => renderModalSheetPreview(e.target.value));
+    document.querySelectorAll(".modal-map-sel").forEach((sel) => sel.addEventListener("change", refreshDuplicatePreview));
+    refreshDuplicatePreview();
+
+    document.getElementById("btnToggleMapFields").onclick = () => {
+      const box = document.getElementById("mMappingBox");
+      box.hidden = !box.hidden;
+    };
+    document.getElementById("btnDoModalImport").onclick = async () => {
+      const { mapping, mapped } = getCurrentMappingAndRows();
+      if (!mapping.name) { app().showToast("Please map Full Name column."); return; }
+      const res = await mutateRace({ op: "import_batch", filename: file.name, sheetName, runners: mapped });
       pendingWorkbook = null;
       app().closeModal();
-      app().showToast(`Imported ${runners.length} runners`);
+      const skipped = res?.skippedDuplicatesCount || 0;
+      app().showToast(skipped > 0 ? `Imported new runners (${skipped} duplicate(s) skipped)` : `Imported ${mapped.length} runners`);
     };
   }
 
@@ -447,14 +476,25 @@
   function openOneClickBibModal() {
     const runners = raceState?.runners || [];
     if (raceState?.settings?.bibLocked && runners.length === 0) {
-      if (confirm("Reset BIB allocation counter to 001? Warning: Previously distributed BIBs may conflict if reused.")) {
-        mutateRace({ op: "reset_bib_cycle", confirm: true }).then(() => app().showToast("BIB counter reset to 001"));
+      if (confirm("Reset BIB allocation cycle? Category counters will restart (1001 / 2001 / 3001 / 4001 / 5001). Warning: Previously distributed BIBs may conflict if reused.")) {
+        mutateRace({ op: "reset_bib_cycle", confirm: true }).then(() => app().showToast("BIB allocation cycle reset"));
       }
       return;
     }
 
     const preview = R.generateBibPreview(runners, raceState.settings.categoryOrder, 1, "source");
+    const hasUnmapped = preview.unmappedRunners && preview.unmappedRunners.length > 0;
     const html = `
+      ${hasUnmapped ? `
+        <div style="padding:10px;border-radius:8px;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;font-size:0.82rem;margin-bottom:10px;">
+          <strong>⚠ BIB Generation Blocked — ${preview.unmappedRunners.length} runner(s) have unknown/unmapped categories:</strong>
+          <ul style="margin:4px 0 0 16px;padding:0;max-height:110px;overflow-y:auto;">
+            ${preview.unmappedRunners.slice(0, 12).map((u) => `<li><strong>${app().esc(u.name)}</strong>: "${app().esc(u.categoryRaw || u.category)}"</li>`).join("")}
+            ${preview.unmappedRunners.length > 12 ? `<li>...and ${preview.unmappedRunners.length - 12} more</li>` : ""}
+          </ul>
+          <div style="margin-top:4px;">Please edit these runners to a valid category before generating BIB numbers.</div>
+        </div>
+      ` : ""}
       <p class="muted" style="margin:0;">Category-wise BIB ranges (Open: 1001+, Men: 2001+, Women: 3001+, Kids: 4001+, Veterans: 5001+):</p>
       <div class="list-stack">
         ${preview.ranges.map((rng) => `
@@ -466,11 +506,12 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline" id="mCancel">Cancel</button>
-        <button type="submit" class="btn btn-orange">Confirm &amp; Lock BIBs</button>
+        ${hasUnmapped ? "" : `<button type="submit" class="btn btn-orange">Confirm &amp; Lock BIBs</button>`}
       </div>
     `;
     app().openModal(`Generate & Lock BIBs (${runners.length} Runners)`, html, async (e) => {
       e.preventDefault();
+      if (hasUnmapped) return;
       await mutateRace({ op: "generate_bibs", lock: true, sortWithin: "source" });
       app().closeModal();
       app().showToast("BIB numbers generated & locked!");
@@ -914,6 +955,47 @@
     const expBtn = e.target.closest("[data-race-export]");
     if (expBtn) {
       exportRaceExcel(expBtn.dataset.raceExport);
+      return;
+    }
+
+    const bakBtn = e.target.closest("[data-race-backup]");
+    if (bakBtn) {
+      const mode = bakBtn.dataset.raceBackup;
+      if (mode === "download") {
+        const res = await fetch("/api/race?backup=1", { credentials: "same-origin" });
+        const data = await res.json();
+        if (!res.ok || !data.ok) { app().showToast(data.error || "Backup failed"); return; }
+        const blob = new Blob([JSON.stringify(data.backup, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Melattur_Marathon_2026_Race_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        app().showToast("Race database JSON backup downloaded");
+      } else if (mode === "restore") {
+        document.getElementById("inputRestoreRaceBackup")?.click();
+      } else if (mode === "auto") {
+        if (!confirm("Restore the last automatic pre-deletion Race DB snapshot?")) return;
+        await mutateRace({ op: "restore_race_backup", useAutoBackup: true });
+        app().showToast("Restored last automatic Race DB backup!");
+      }
+    }
+  });
+
+  document.getElementById("inputRestoreRaceBackup")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const backup = JSON.parse(text);
+      const count = backup?.raceState?.runners?.length ?? 0;
+      if (!confirm(`Restore Race DB backup from ${file.name} (${count} runners)? An automatic snapshot of the current state will be saved first.`)) return;
+      await mutateRace({ op: "restore_race_backup", backup });
+      app().showToast(`Restored ${count} runners from backup!`);
+    } catch (err) {
+      app().showToast(err.message || "Invalid race backup JSON file");
     }
   });
 

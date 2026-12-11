@@ -8,9 +8,11 @@ const Race = require("../../lib/race");
 const IS_PREVIEW = process.env.VERCEL_ENV === "preview";
 const RACE_KEY = IS_PREVIEW ? "mm26:bib:preview:v1" : "mm26:bib:v1";
 const RACE_AUDIT_KEY = IS_PREVIEW ? "mm26:bib:preview:audit:v1" : "mm26:bib:audit:v1";
+const RACE_AUTOBACKUP_KEY = IS_PREVIEW ? "mm26:bib:preview:autobackup:v1" : "mm26:bib:autobackup:v1";
 
 const memoryRaceAudit = [];
 let memoryRaceState = null;
+let memoryAutoBackup = null;
 
 function createInitialRaceState() {
   return {
@@ -140,6 +142,49 @@ async function getRaceAudits(limit = 100) {
 function resetMemoryRaceForTests() {
   memoryRaceState = createInitialRaceState();
   memoryRaceAudit.length = 0;
+  memoryAutoBackup = null;
+}
+
+async function saveAutoBackup(reason, raceState, auditLogs = []) {
+  const snapshot = {
+    type: "mm26-race-backup",
+    schemaVersion: 1,
+    reason,
+    savedAt: new Date().toISOString(),
+    raceState: JSON.parse(JSON.stringify(raceState)),
+    auditLogs: Array.isArray(auditLogs) ? JSON.parse(JSON.stringify(auditLogs)) : [],
+  };
+  if (!db.hasRedis()) {
+    memoryAutoBackup = snapshot;
+    return snapshot;
+  }
+  await db.redisSet(RACE_AUTOBACKUP_KEY, snapshot);
+  return snapshot;
+}
+
+async function getAutoBackup() {
+  if (!db.hasRedis()) {
+    return memoryAutoBackup ? JSON.parse(JSON.stringify(memoryAutoBackup)) : null;
+  }
+  return await db.redisGet(RACE_AUTOBACKUP_KEY);
+}
+
+async function restoreRaceBackup(backupRaceState, backupAuditLogs = [], expectedVersion) {
+  const restored = await saveRaceStateWithVersion(backupRaceState, expectedVersion);
+  if (Array.isArray(backupAuditLogs) && backupAuditLogs.length > 0) {
+    if (!db.hasRedis()) {
+      memoryRaceAudit.length = 0;
+      backupAuditLogs.forEach((a) => memoryRaceAudit.push(a));
+    } else {
+      await db.redisCmd(["DEL", RACE_AUDIT_KEY]);
+      // Push oldest-to-newest so LRANGE 0..N returns newest-first
+      const ordered = [...backupAuditLogs].reverse();
+      for (const item of ordered) {
+        await db.redisCmd(["LPUSH", RACE_AUDIT_KEY, JSON.stringify(item)]);
+      }
+    }
+  }
+  return restored;
 }
 
 module.exports = {
@@ -149,5 +194,8 @@ module.exports = {
   saveRaceStateWithVersion,
   appendRaceAudit,
   getRaceAudits,
+  saveAutoBackup,
+  getAutoBackup,
+  restoreRaceBackup,
   resetMemoryRaceForTests,
 };
