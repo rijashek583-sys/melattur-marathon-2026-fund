@@ -303,10 +303,10 @@
       <div class="kpi accent-red"><div class="kpi-label">Total Expenses</div><div class="kpi-val">${F.formatINR(d.totalExpensesPaise)}</div><div class="kpi-sub">${ledger.expenses.filter((e) => !e.voided).length} active expenses</div></div>
       <div class="kpi accent-navy"><div class="kpi-label">Current Cash Balance</div><div class="kpi-val">${F.formatINR(d.currentCashBalancePaise)}</div><div class="kpi-sub">Received − Expenses − Settled</div></div>
       <div class="kpi accent-orange"><div class="kpi-label">Net Available Fund</div><div class="kpi-val">${F.formatINR(d.netAvailableFundPaise)}</div><div class="kpi-sub">After remaining platform fee</div></div>
-      <div class="kpi"><div class="kpi-label">Total Platform Fee</div><div class="kpi-val">${F.formatINR(d.totalPlatformFeePaise)}</div><div class="kpi-sub">${d.platformApplicableCount} applicable • ${d.platformExemptedCount} exempt</div></div>
+      <div class="kpi"><div class="kpi-label">Total Platform Fee</div><div class="kpi-val">${F.formatINR(d.totalPlatformFeePaise)}</div><div class="kpi-sub">${d.platformOnlineParticipants} online + ${d.manualPlatformParticipants} manual • ${d.platformExemptedCount} exempt</div></div>
       <div class="kpi"><div class="kpi-label">Platform Fee Paid</div><div class="kpi-val">${F.formatINR(d.platformPaidPaise)}</div><div class="kpi-sub">Remaining: ${F.formatINR(d.remainingPlatformFeePaise)}</div></div>
       <div class="kpi accent-red"><div class="kpi-label">Pending Collections</div><div class="kpi-val">${F.formatINR(d.totalPendingCollectionsPaise)}</div><div class="kpi-sub">Excess (un-offset): ${F.formatINR(d.totalExcessPaise)}</div></div>
-      <div class="kpi"><div class="kpi-label">Participants</div><div class="kpi-val">${d.totalParticipants}</div><div class="kpi-sub">Entered: ${d.completedEntries} • Pending: ${d.pendingEntries}</div></div>
+      <div class="kpi"><div class="kpi-label">Participants</div><div class="kpi-val">${d.totalParticipants}</div><div class="kpi-sub">Platform Online: ${d.platformOnlineParticipants} • Manual Platform: ${d.manualPlatformParticipants} • Offline: ${d.offlineParticipants}</div></div>
     `;
 
     const pendingTeams = d.teamRows.filter((t) => t.pendingPaise > 0 || t.excessPaise > 0);
@@ -1065,12 +1065,12 @@
           ["Total Fund Received", `Rs. ${F.formatPlainINR(d.totalReceivedPaise)}`],
           ["Total Expenses", `Rs. ${F.formatPlainINR(d.totalExpensesPaise)}`],
           ["Current Cash Balance", `Rs. ${F.formatPlainINR(d.currentCashBalancePaise)}`],
-          ["Total Platform Fee (198 x 28.32)", `Rs. ${F.formatPlainINR(d.totalPlatformFeePaise)}`],
+          ["Total Platform Fee (${d.platformApplicableCount} x 28.32)", `Rs. ${F.formatPlainINR(d.totalPlatformFeePaise)}`],
           ["Platform Fee Paid", `Rs. ${F.formatPlainINR(d.platformPaidPaise)}`],
           ["Remaining Platform Fee", `Rs. ${F.formatPlainINR(d.remainingPlatformFeePaise)}`],
           ["Net Available Marathon Fund", `Rs. ${F.formatPlainINR(d.netAvailableFundPaise)}`],
           ["Pending Collections", `Rs. ${F.formatPlainINR(d.totalPendingCollectionsPaise)}`],
-          ["Participants (Total / Entered / Offline)", `${d.totalParticipants} / ${d.completedEntries} / ${d.pendingEntries}`],
+          ["Participants (Total / Platform Online / Manual Platform / Offline)", `${d.totalParticipants} / ${d.platformOnlineParticipants} / ${d.manualPlatformParticipants} / ${d.offlineParticipants}`],
         ],
       });
       doc.autoTable({
