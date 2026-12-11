@@ -312,15 +312,15 @@
   const MAPPABLE_FIELDS = [
     ["name", "Full Name *", ["name", "full name", "runner name", "participant"]],
     ["phone", "Mobile Number", ["phone", "mobile", "contact", "whatsapp"]],
-    ["altPhone", "Alt Mobile", ["alt", "alternative", "secondary phone"]],
+    ["altPhone", "Alt Mobile", ["alt", "alternative", "secondary phone", "parent's phone", "parent phone"]],
     ["dob", "Date of Birth", ["dob", "birth", "date of birth"]],
     ["age", "Age", ["age"]],
     ["gender", "Gender", ["gender", "sex"]],
-    ["category", "Race Category", ["category", "race", "event"]],
+    ["category", "Race Category *", ["ticket type", "race category", "category", "race", "event"]],
     ["jerseyRaw", "Jersey Size (Numeric 22-48)", ["jersey", "tshirt", "t-shirt", "size"]],
     ["team", "Team / Club", ["team", "club", "group"]],
     ["registrationId", "Registration ID", ["reg id", "registration id", "reg no"]],
-    ["ticketId", "Ticket ID", ["ticket", "order id", "order"]],
+    ["ticketId", "Ticket ID", ["ticket id", "ticket no", "order id", "order", "ticket"]],
     ["address", "Address", ["address"]],
     ["place", "Place / City", ["place", "city", "town"]],
     ["notes", "Notes", ["note", "remark", "comment"]],
@@ -329,7 +329,11 @@
   function autoDetectColumn(headers, keywords) {
     const lower = headers.map((h) => String(h || "").toLowerCase().trim());
     for (const kw of keywords) {
-      const idx = lower.findIndex((h) => h === kw || h.includes(kw));
+      const exactIdx = lower.findIndex((h) => h === kw);
+      if (exactIdx !== -1) return headers[exactIdx];
+    }
+    for (const kw of keywords) {
+      const idx = lower.findIndex((h) => h.includes(kw));
       if (idx !== -1) return headers[idx];
     }
     return "";
@@ -438,11 +442,33 @@
       const warnBox = document.getElementById("mImportDupWarn");
       const btn = document.getElementById("btnDoModalImport");
       if (!warnBox || !btn) return;
-      const { mapped } = getCurrentMappingAndRows();
+      const { mapping, mapped } = getCurrentMappingAndRows();
       const { cleanRows, duplicates } = R.detectImportDuplicates(mapped, raceState?.runners || []);
+      const unmappedCats = [];
+      if (!mapping.category) {
+        unmappedCats.push("Race Category / Ticket Type column is not mapped.");
+      } else {
+        const seenBad = new Set();
+        cleanRows.forEach(({ raw, sourceRow }) => {
+          const norm = R.normalizeCategory(raw.category);
+          if (!norm.known && !seenBad.has(norm.raw || "(empty)")) {
+            seenBad.add(norm.raw || "(empty)");
+            unmappedCats.push(`Row ${sourceRow}: "${norm.raw || "(empty)"}"`);
+          }
+        });
+      }
+
+      const msgs = [];
+      if (unmappedCats.length > 0) {
+        msgs.push(`<strong>⚠ Unmapped Category Detected (import blocked until mapped):</strong><ul style="margin:4px 0 0 16px;padding:0;max-height:90px;overflow-y:auto;">${unmappedCats.slice(0, 10).map((m) => `<li>${app().esc(m)}</li>`).join("")}</ul>`);
+      }
       if (duplicates.length > 0) {
+        msgs.push(`<strong>⚠ ${duplicates.length} Duplicate Registration(s) Detected (will be skipped, existing data preserved):</strong><ul style="margin:4px 0 0 16px;padding:0;max-height:110px;overflow-y:auto;">${duplicates.slice(0, 15).map((d) => `<li>Row ${d.rowIndex}: <strong>${app().esc(d.name)}</strong> — ${app().esc(d.reasons.join("; "))}</li>`).join("")}${duplicates.length > 15 ? `<li>...and ${duplicates.length - 15} more</li>` : ""}</ul>`);
+      }
+
+      if (msgs.length > 0) {
         warnBox.hidden = false;
-        warnBox.innerHTML = `<strong>⚠ ${duplicates.length} Duplicate Registration(s) Detected (will be skipped, existing data preserved):</strong><ul style="margin:4px 0 0 16px;padding:0;max-height:110px;overflow-y:auto;">${duplicates.slice(0, 15).map((d) => `<li>Row ${d.rowIndex}: <strong>${app().esc(d.name)}</strong> — ${app().esc(d.reasons.join("; "))}</li>`).join("")}${duplicates.length > 15 ? `<li>...and ${duplicates.length - 15} more</li>` : ""}</ul>`;
+        warnBox.innerHTML = msgs.join("<hr style='margin:8px 0;border:0;border-top:1px solid #FECACA;' />");
       } else {
         warnBox.hidden = true;
         warnBox.innerHTML = "";
@@ -450,7 +476,7 @@
       btn.textContent = cleanRows.length > 0
         ? `Import ${cleanRows.length} New Runner(s)${duplicates.length ? ` (Skip ${duplicates.length} Dup)` : ""}`
         : `No New Runners to Import`;
-      btn.disabled = cleanRows.length === 0;
+      btn.disabled = cleanRows.length === 0 || unmappedCats.length > 0;
     }
 
     document.getElementById("mSheetSel")?.addEventListener("change", (e) => renderModalSheetPreview(e.target.value));
@@ -464,6 +490,7 @@
     document.getElementById("btnDoModalImport").onclick = async () => {
       const { mapping, mapped } = getCurrentMappingAndRows();
       if (!mapping.name) { app().showToast("Please map Full Name column."); return; }
+      if (!mapping.category) { app().showToast("Please map Race Category / Ticket Type column."); return; }
       const res = await mutateRace({ op: "import_batch", filename: file.name, sheetName, runners: mapped });
       pendingWorkbook = null;
       app().closeModal();

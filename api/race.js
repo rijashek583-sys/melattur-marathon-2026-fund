@@ -216,9 +216,14 @@ module.exports = async (req, res) => {
       const batchId = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const importedRunners = [];
 
+      const unmappedCategoryRows = [];
       cleanRows.forEach(({ raw, sourceRow }, idx) => {
         const clean = sanitizeRunnerInput(raw, { tickets: existingTickets, regs: existingRegs }, raceState.settings.categoryOrder);
         if (!clean.name) return;
+        if (clean.categoryFlagged || clean.category === "Uncategorized") {
+          unmappedCategoryRows.push({ row: sourceRow, name: clean.name, category: clean.categoryRaw || "(empty)" });
+          return;
+        }
         if (clean.ticketId) existingTickets.add(clean.ticketId.toLowerCase());
         if (clean.registrationId) existingRegs.add(clean.registrationId.toLowerCase());
 
@@ -234,7 +239,6 @@ module.exports = async (req, res) => {
           raceState.settings.categoryNextBib[alloc.catKey] = alloc.nextForCat;
         }
 
-        // Only allow known/configured categories in categoryOrder; unknown categories remain flagged for manual mapping
         importedRunners.push({
           id: `run-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
           qrToken: crypto.randomBytes(16).toString("hex"),
@@ -249,6 +253,15 @@ module.exports = async (req, res) => {
           updatedAt: now,
         });
       });
+
+      if (unmappedCategoryRows.length > 0) {
+        const sample = unmappedCategoryRows.slice(0, 5).map((u) => `Row ${u.row} (${u.name}): "${u.category}"`).join(", ");
+        return res.status(400).json({
+          ok: false,
+          error: `Import blocked: ${unmappedCategoryRows.length} runner(s) have unmapped/empty categories (${sample}). Please map the Ticket Type / Category column.`,
+          unmappedCategoryRows,
+        });
+      }
 
       if (importedRunners.length === 0) {
         return res.status(400).json({ ok: false, error: "No valid runner rows with names found" });

@@ -70,16 +70,24 @@ async function run() {
   assert.strictEqual(Race.normalizeCategory("Senior (45+)").canonical, "Veterans 45+");
   assert.strictEqual(Race.normalizeCategory("Unknown 21K").known, false);
 
-  // 3. Unknown category blocks BIB generation until resolved
+  // 3. Unmapped category blocks import_batch AND unknown category blocks BIB generation until resolved
   raceDb.resetMemoryRaceForTests();
   {
-    const { req, res, out } = makeReqRes("POST", {}, {
+    const badImp = makeReqRes("POST", {}, {
       op: "import_batch",
       filename: "bad_cat.xlsx",
       runners: [{ name: "Test Unknown", phone: "9847000001", category: "Mystery 15K", jerseyRaw: "40" }],
     });
-    await raceHandler(req, res);
-    assert.strictEqual(out().statusCode, 200);
+    await raceHandler(badImp.req, badImp.res);
+    assert.strictEqual(badImp.out().statusCode, 400);
+    assert(badImp.out().body.error.includes("Import blocked"), "Should block import_batch on unmapped category");
+
+    const addBad = makeReqRes("POST", {}, {
+      op: "add_runner",
+      runner: { name: "Test Unknown", phone: "9847000001", category: "Mystery 15K", jerseyRaw: "40" },
+    });
+    await raceHandler(addBad.req, addBad.res);
+    assert.strictEqual(addBad.out().statusCode, 200);
 
     const gen = makeReqRes("POST", {}, { op: "generate_bibs", lock: true });
     await raceHandler(gen.req, gen.res);
