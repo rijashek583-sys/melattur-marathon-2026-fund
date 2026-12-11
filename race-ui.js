@@ -82,8 +82,9 @@
     const jer = document.getElementById("dirJerseyFilter").value;
     const team = document.getElementById("dirTeamFilter")?.value || "all";
     const st = document.getElementById("dirStatusFilter").value;
+    const sortBy = document.getElementById("dirSortFilter")?.value || "default";
 
-    return runners.filter((r) => {
+    const filtered = runners.filter((r) => {
       const matchQ =
         !q ||
         (r.bibNumber || "").toLowerCase().includes(q) ||
@@ -100,6 +101,17 @@
       else if (st === "pending") matchSt = !comp.isComplete;
       return matchQ && matchCat && matchJer && matchTeam && matchSt;
     });
+
+    if (sortBy === "newest") {
+      return [...filtered].reverse().sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    }
+    if (sortBy === "bib-asc") {
+      return [...filtered].sort((a, b) => (parseInt(a.bibNumber, 10) || 999999) - (parseInt(b.bibNumber, 10) || 999999));
+    }
+    if (sortBy === "name-asc") {
+      return [...filtered].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+    }
+    return filtered;
   }
 
   function renderDirectoryPage() {
@@ -911,7 +923,7 @@
   }
 
   document.getElementById("dirSearch")?.addEventListener("input", () => { dirPage = 1; renderTableAndCards(); });
-  ["dirCatFilter", "dirJerseyFilter", "dirTeamFilter", "dirStatusFilter"].forEach((id) => {
+  ["dirCatFilter", "dirJerseyFilter", "dirTeamFilter", "dirStatusFilter", "dirSortFilter"].forEach((id) => {
     document.getElementById(id)?.addEventListener("change", () => { dirPage = 1; renderTableAndCards(); });
   });
   document.getElementById("btnClearDirFilters")?.addEventListener("click", () => {
@@ -920,6 +932,8 @@
     document.getElementById("dirJerseyFilter").value = "all";
     document.getElementById("dirTeamFilter").value = "all";
     document.getElementById("dirStatusFilter").value = "all";
+    const sortEl = document.getElementById("dirSortFilter");
+    if (sortEl) sortEl.value = "default";
     dirPage = 1;
     renderTableAndCards();
   });
