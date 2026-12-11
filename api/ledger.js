@@ -94,17 +94,19 @@ module.exports = async (req, res) => {
         return res.status(409).json({ ok: false, error: "A team with this name already exists" });
       }
       const isOffline = Boolean(body.isOffline);
+      const entryPerPersonPaise = body.entryPerPersonPaise !== undefined ? Math.max(0, Math.trunc(Number(body.entryPerPersonPaise) || 0)) : undefined;
       const team = {
         id: `team-${Date.now()}`,
         name,
         runners,
         freeRunners,
         isOffline,
+        ...(entryPerPersonPaise !== undefined ? { entryPerPersonPaise } : {}),
         websiteStatus: isOffline ? "Offline Pending Entry" : "Entered",
         note: String(body.note || "").trim(),
       };
       ledger.teams.push(team);
-      auditEntry = { action: "ADD_TEAM", entityType: "team", entityId: team.id, details: { name, runners, freeRunners, isOffline } };
+      auditEntry = { action: "ADD_TEAM", entityType: "team", entityId: team.id, details: { name, runners, freeRunners, isOffline, entryPerPersonPaise } };
     } else if (op === "update_team") {
       const team = ledger.teams.find((t) => t.id === body.id);
       if (!team) return res.status(404).json({ ok: false, error: "Team not found" });
@@ -112,9 +114,10 @@ module.exports = async (req, res) => {
       if (body.runners !== undefined) team.runners = Math.max(0, parseInt(body.runners, 10) || 0);
       if (body.freeRunners !== undefined) team.freeRunners = Math.max(0, Math.min(team.runners, parseInt(body.freeRunners, 10) || 0));
       if (body.isOffline !== undefined) team.isOffline = Boolean(body.isOffline);
+      if (body.entryPerPersonPaise !== undefined) team.entryPerPersonPaise = Math.max(0, Math.trunc(Number(body.entryPerPersonPaise) || 0));
       if (body.websiteStatus) team.websiteStatus = String(body.websiteStatus).trim();
       if (body.note !== undefined) team.note = String(body.note).trim();
-      auditEntry = { action: "UPDATE_TEAM", entityType: "team", entityId: team.id, details: { name: team.name, runners: team.runners, websiteStatus: team.websiteStatus } };
+      auditEntry = { action: "UPDATE_TEAM", entityType: "team", entityId: team.id, details: { name: team.name, runners: team.runners, entryPerPersonPaise: team.entryPerPersonPaise, websiteStatus: team.websiteStatus } };
     } else if (op === "add_expense") {
       const title = String(body.title || "").trim();
       const amountPaise = validateAmountPaise(body.amountPaise, body.amount);
