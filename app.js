@@ -675,6 +675,75 @@
     if (e.target === modalBackdrop) closeModal();
   });
 
+  document.getElementById("btnQuickPersonal")?.addEventListener("click", () => {
+    const existing = ledger.teams.find((t) => t.name.toLowerCase() === "personal entry");
+    const curCount = existing ? existing.runners : 0;
+    const defaultRate = existing && existing.entryPerPersonPaise ? (existing.entryPerPersonPaise / 100).toFixed(2) : "328.32";
+    modalTitle.textContent = "Add Personal Entries";
+    modalForm.innerHTML = `
+      <p class="muted" style="margin:0 0 8px;">${existing ? `Current Personal Entry count: <strong>${curCount}</strong>` : "Creates a Personal Entry group automatically."}</p>
+      <div class="field-grid-2">
+        <div class="field"><label>New Runners to Add</label><input class="input" type="number" min="1" id="qpCount" value="1" required /></div>
+        <div class="field"><label>Fee per Person (₹)</label><input class="input" type="number" step="0.01" min="0" id="qpRate" value="${defaultRate}" required /></div>
+      </div>
+      <div class="field-grid-2">
+        <div class="field"><label>Amount Received Now (₹, optional)</label><input class="input" type="number" step="0.01" min="0" id="qpPaid" value="0" /></div>
+        <div class="field"><label>Payment Method</label><select class="select" id="qpMethod"><option>Cash / UPI</option><option>Cash</option><option>Bank / UPI</option></select></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="qpNoPlat" ${!existing || existing.isOffline ? "checked" : ""} /> No Platform Fee Payable (₹0 platform fee)</label>
+      <div class="modal-footer"><button type="button" class="btn btn-outline" id="mCancel">Cancel</button><button type="submit" class="btn btn-orange">Add Personal Entry</button></div>
+    `;
+    modalBackdrop.hidden = false;
+    document.getElementById("mCancel").onclick = closeModal;
+    modalForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const addCount = Math.max(1, parseInt(document.getElementById("qpCount").value, 10) || 1);
+      const ratePaise = F.toPaise(document.getElementById("qpRate").value);
+      const paidPaise = F.toPaise(document.getElementById("qpPaid").value);
+      const isOffline = document.getElementById("qpNoPlat").checked;
+      const nextCount = curCount + addCount;
+      const note = `${nextCount} personal entries @ ₹${(ratePaise / 100).toFixed(2)}/person${isOffline ? " (no platform fee payable)" : ""}`;
+
+      let teamId = existing?.id;
+      if (existing) {
+        await mutateLedger({
+          op: "update_team",
+          id: existing.id,
+          runners: nextCount,
+          isOffline,
+          entryPerPersonPaise: ratePaise,
+          note,
+        });
+      } else {
+        const res = await mutateLedger({
+          op: "add_team",
+          name: "Personal Entry",
+          runners: nextCount,
+          freeRunners: 0,
+          isOffline,
+          entryPerPersonPaise: ratePaise,
+          note,
+        });
+        teamId = res.ledger.teams.find((t) => t.name === "Personal Entry")?.id;
+      }
+
+      if (paidPaise > 0 && teamId) {
+        await mutateLedger({
+          op: "record_transaction",
+          type: "partial_payment",
+          teamId,
+          amountPaise: paidPaise,
+          reference: `PERSONAL-${Date.now()}`,
+          paymentMethod: document.getElementById("qpMethod").value,
+          description: `Personal entry payment (${addCount} runner${addCount > 1 ? "s" : ""})`,
+        });
+      }
+
+      closeModal();
+      showToast(`Added ${addCount} Personal ${addCount > 1 ? "Entries" : "Entry"} (Total: ${nextCount})`);
+    };
+  });
+
   document.getElementById("btnAddTeam").addEventListener("click", () => {
     modalTitle.textContent = "Add Team";
     modalForm.innerHTML = `
@@ -683,6 +752,7 @@
         <div class="field"><label>Runners</label><input class="input" type="number" min="1" id="mRun" value="1" required /></div>
         <div class="field"><label>Free Runners</label><input class="input" type="number" min="0" id="mFree" value="0" required /></div>
       </div>
+      <div class="field"><label>Entry Fee per Person (₹)</label><input class="input" type="number" step="0.01" min="0" id="mRate" value="300.00" required /></div>
       <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="mOff" /> Offline Registration (Platform Fee ₹0)</label>
       <div class="field"><label>Note</label><input class="input" id="mNote" /></div>
       <div class="modal-footer"><button type="button" class="btn btn-outline" id="mCancel">Cancel</button><button type="submit" class="btn btn-primary">Add Team</button></div>
@@ -696,6 +766,7 @@
         name: document.getElementById("mName").value.trim(),
         runners: Number(document.getElementById("mRun").value),
         freeRunners: Number(document.getElementById("mFree").value),
+        entryPerPersonPaise: F.toPaise(document.getElementById("mRate").value),
         isOffline: document.getElementById("mOff").checked,
         note: document.getElementById("mNote").value.trim(),
       });
@@ -893,12 +964,16 @@
           <div class="field"><label>Runners</label><input class="input" type="number" min="0" id="etRun" value="${team.runners}" required /></div>
           <div class="field"><label>Free Runners</label><input class="input" type="number" min="0" id="etFree" value="${team.freeRunners || 0}" required /></div>
         </div>
-        <div class="field"><label>Website Entry Status</label>
-          <select class="select" id="etWeb">
-            <option value="Entered" ${team.websiteStatus === "Entered" ? "selected" : ""}>Entered</option>
-            <option value="Offline Pending Entry" ${team.websiteStatus === "Offline Pending Entry" ? "selected" : ""}>Offline Pending Entry</option>
-          </select>
+        <div class="field-grid-2">
+          <div class="field"><label>Fee per Person (₹)</label><input class="input" type="number" step="0.01" min="0" id="etRate" value="${((team.entryPerPersonPaise ?? 30000) / 100).toFixed(2)}" required /></div>
+          <div class="field"><label>Website Entry Status</label>
+            <select class="select" id="etWeb">
+              <option value="Entered" ${team.websiteStatus === "Entered" ? "selected" : ""}>Entered</option>
+              <option value="Offline Pending Entry" ${team.websiteStatus === "Offline Pending Entry" ? "selected" : ""}>Offline Pending Entry</option>
+            </select>
+          </div>
         </div>
+        <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="etOff" ${team.isOffline ? "checked" : ""} /> Offline / Exempt (Platform Fee ₹0)</label>
         <div class="field"><label>Note</label><input class="input" id="etNote" value="${esc(team.note || "")}" /></div>
         <div class="modal-footer"><button type="button" class="btn btn-outline" id="mCancel">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
       `;
@@ -912,6 +987,8 @@
           name: document.getElementById("etName").value.trim(),
           runners: Number(document.getElementById("etRun").value),
           freeRunners: Number(document.getElementById("etFree").value),
+          entryPerPersonPaise: F.toPaise(document.getElementById("etRate").value),
+          isOffline: document.getElementById("etOff").checked,
           websiteStatus: document.getElementById("etWeb").value,
           note: document.getElementById("etNote").value.trim(),
         });
