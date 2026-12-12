@@ -785,7 +785,14 @@
     const r = raceState.runners.find((x) => x.id === runnerId);
     if (!r) return;
     if (!r.bibNumber) { app().showToast("Generate BIB numbers before sending WhatsApp."); return; }
-    await shareRunnerPassWithWhatsApp(r, null);
+    if (!confirm(`Send Runner Pass to ${r.name} (BIB ${r.bibNumber}) via Official WhatsApp Cloud API?`)) return;
+    try {
+      app().showToast(`Sending pass to ${r.name}...`);
+      const res = await sendRunnerViaCloudApi(r, null);
+      app().showToast(`Sent to ${r.name} via Cloud API (${res.wamid.slice(0, 12)}...)`);
+    } catch (err) {
+      app().showToast(err.message || "Cloud API send failed");
+    }
   }
 
   async function openRunnerPassModal(runnerId) {
