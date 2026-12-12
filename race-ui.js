@@ -914,28 +914,41 @@
       return;
     }
 
-    const pending = (raceState?.runners || []).filter(
-      (r) => r.bibNumber && (r.distribution?.whatsappSent?.status !== "done" || r.needsResend)
+    const allAssigned = (raceState?.runners || []).filter((r) => r.bibNumber);
+    const pendingOnly = allAssigned.filter(
+      (r) => r.distribution?.whatsappSent?.status !== "done" || r.needsResend
     );
-    if (pending.length === 0) {
-      app().showToast("All assigned runners are already marked WA Sent!");
+    const notSentViaCloudApi = allAssigned.filter(
+      (r) => !(r.whatsappAttempts || []).some((a) => a.method === "cloud_api") || r.needsResend
+    );
+    if (notSentViaCloudApi.length === 0 && pendingOnly.length === 0) {
+      app().showToast("All assigned runners have already received the updated pass via Cloud API!");
       return;
     }
+
+    const initialTargets = notSentViaCloudApi.length > 0 ? notSentViaCloudApi : pendingOnly;
+    const manualOnlyCount = Math.max(0, notSentViaCloudApi.length - pendingOnly.length);
 
     const html = `
       <div class="list-stack" style="margin-bottom:10px;">
         <div class="list-row"><span>Template</span><strong>${app().esc(cfg.templateName)} (${app().esc(cfg.templateLang)})</strong></div>
-        <div class="list-row"><span>Pending / Resend Runners</span><strong>${pending.length}</strong></div>
+        <div class="list-row"><span>Pending Cloud API Send</span><strong id="waTargetTotal">${initialTargets.length}</strong></div>
       </div>
+      ${manualOnlyCount > 0 ? `
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:0.84rem;">
+          <input type="checkbox" id="waIncludeManual" checked />
+          Include ${manualOnlyCount} earlier manual-sent runner(s) (send updated pass)
+        </label>
+      ` : ""}
       <div class="field">
         <label>How many to send in this batch? (New accounts allow 250/day)</label>
-        <input type="number" class="input" id="waBatchLimit" min="1" max="${pending.length}" value="${Math.min(250, pending.length)}" required />
+        <input type="number" class="input" id="waBatchLimit" min="1" max="${initialTargets.length}" value="${Math.min(250, initialTargets.length)}" required />
       </div>
       <div id="waBatchProgressBox" hidden style="margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:#F8FAFC;">
         <div style="display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:6px;">
           <span>Sent: <strong id="waProgSent" style="color:var(--green);">0</strong></span>
           <span>Failed: <strong id="waProgFail" style="color:var(--red);">0</strong></span>
-          <span>Remaining: <strong id="waProgRem">${pending.length}</strong></span>
+          <span>Remaining: <strong id="waProgRem">${initialTargets.length}</strong></span>
         </div>
         <div id="waBatchLog" class="muted" style="max-height:140px;overflow-y:auto;font-size:0.78rem;"></div>
       </div>
@@ -946,10 +959,21 @@
     `;
 
     let stopRequested = false;
+    function getActiveTargets() {
+      const inc = document.getElementById("waIncludeManual");
+      if (inc && !inc.checked) return pendingOnly;
+      return notSentViaCloudApi;
+    }
+
     app().openModal("Official WhatsApp Cloud API — Batch Send", html, async (e) => {
       e.preventDefault();
-      const limit = Math.max(1, Math.min(pending.length, parseInt(document.getElementById("waBatchLimit").value, 10) || 1));
-      const targets = pending.slice(0, limit);
+      const activeList = getActiveTargets();
+      if (activeList.length === 0) {
+        app().showToast("No runners selected to send.");
+        return;
+      }
+      const limit = Math.max(1, Math.min(activeList.length, parseInt(document.getElementById("waBatchLimit").value, 10) || 1));
+      const targets = activeList.slice(0, limit);
       const startBtn = document.getElementById("btnWaBatchStart");
       const cancelBtn = document.getElementById("btnWaBatchCancel");
       const progBox = document.getElementById("waBatchProgressBox");
@@ -988,6 +1012,16 @@
       startBtn.textContent = "Done";
       cancelBtn.textContent = "Close";
       app().showToast(`Batch finished: ${sent} sent, ${failed} failed`);
+    });
+
+    document.getElementById("waIncludeManual")?.addEventListener("change", () => {
+      const list = getActiveTargets();
+      document.getElementById("waTargetTotal").textContent = String(list.length);
+      const lim = document.getElementById("waBatchLimit");
+      if (lim) {
+        lim.max = String(Math.max(1, list.length));
+        lim.value = String(Math.min(250, list.length));
+      }
     });
 
     document.getElementById("btnWaBatchCancel").onclick = () => {
