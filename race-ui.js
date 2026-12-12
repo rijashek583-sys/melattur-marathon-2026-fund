@@ -228,6 +228,7 @@
             const flagText = [
               r.jerseyFlagged ? `Jersey: ${r.jerseyRaw || "Missing"}` : "",
               r.categoryFlagged ? `Unknown Cat: ${r.categoryRaw || r.category}` : "",
+              r.waLastError && r.distribution?.whatsappSent?.status !== "done" ? `WA: ${r.waLastError}` : "",
             ]
               .filter(Boolean)
               .join(" • ");
@@ -809,7 +810,8 @@
         <button type="button" class="btn btn-outline btn-sm" id="btnPassClose">Close</button>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-outline btn-sm" id="btnPassDownload">Download PNG</button>
-          <button type="button" class="btn btn-orange btn-sm" id="btnPassShareWa">Send Card via WhatsApp</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnPassCloudWa">Send via Cloud API</button>
+          <button type="button" class="btn btn-orange btn-sm" id="btnPassShareWa">Manual WhatsApp</button>
         </div>
       </div>
     `;
@@ -842,6 +844,158 @@
 
     document.getElementById("btnPassShareWa").onclick = async () => {
       await shareRunnerPassWithWhatsApp(r, canvas);
+    };
+    document.getElementById("btnPassCloudWa").onclick = async () => {
+      const btn = document.getElementById("btnPassCloudWa");
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+      try {
+        const res = await sendRunnerViaCloudApi(r, canvas);
+        app().showToast(`Sent via Cloud API (${res.wamid.slice(0, 14)}...)`);
+      } catch (err) {
+        app().showToast(err.message || "Cloud API send failed");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Send via Cloud API";
+      }
+    };
+  }
+
+  async function renderPassPngDataUrl(r, existingCanvas) {
+    const PassCard = window.MarathonPassCard;
+    if (!PassCard) throw new Error("Pass card generator not loaded.");
+    const eventInfo = raceState?.settings?.eventInfo || R.DEFAULT_EVENT_INFO;
+    const verifyUrl = `${location.origin}/verify?t=${encodeURIComponent(r.qrToken || "")}`;
+    const canvas = existingCanvas || document.createElement("canvas");
+    if (!existingCanvas) {
+      await PassCard.renderToCanvas(canvas, r, eventInfo, verifyUrl, window.qrcode);
+    }
+    return canvas.toDataURL("image/png");
+  }
+
+  async function sendRunnerViaCloudApi(r, existingCanvas = null) {
+    const imageBase64 = await renderPassPngDataUrl(r, existingCanvas);
+    const res = await fetch("/api/whatsapp-send", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": app().getCsrfToken(),
+      },
+      body: JSON.stringify({
+        runnerId: r.id,
+        imageBase64,
+        expectedVersion: raceState?.version,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data.raceState) {
+      raceState = data.raceState;
+      overview = R.computeRaceOverview(raceState);
+      renderDirectoryPage();
+    }
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || `API Error (${res.status})`);
+    }
+    return data;
+  }
+
+  async function openCloudWaBatchModal() {
+    let cfg;
+    try {
+      const r = await fetch("/api/whatsapp-send", { credentials: "same-origin" });
+      cfg = await r.json();
+    } catch {
+      app().showToast("Could not check Cloud API status");
+      return;
+    }
+    if (!cfg.configured) {
+      app().showToast("WHATSAPP_CLOUD_TOKEN is not set in Vercel yet.");
+      return;
+    }
+
+    const pending = (raceState?.runners || []).filter(
+      (r) => r.bibNumber && (r.distribution?.whatsappSent?.status !== "done" || r.needsResend)
+    );
+    if (pending.length === 0) {
+      app().showToast("All assigned runners are already marked WA Sent!");
+      return;
+    }
+
+    const html = `
+      <div class="list-stack" style="margin-bottom:10px;">
+        <div class="list-row"><span>Template</span><strong>${app().esc(cfg.templateName)} (${app().esc(cfg.templateLang)})</strong></div>
+        <div class="list-row"><span>Pending / Resend Runners</span><strong>${pending.length}</strong></div>
+      </div>
+      <div class="field">
+        <label>How many to send in this batch? (New accounts allow 250/day)</label>
+        <input type="number" class="input" id="waBatchLimit" min="1" max="${pending.length}" value="${Math.min(250, pending.length)}" required />
+      </div>
+      <div id="waBatchProgressBox" hidden style="margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:#F8FAFC;">
+        <div style="display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:6px;">
+          <span>Sent: <strong id="waProgSent" style="color:var(--green);">0</strong></span>
+          <span>Failed: <strong id="waProgFail" style="color:var(--red);">0</strong></span>
+          <span>Remaining: <strong id="waProgRem">${pending.length}</strong></span>
+        </div>
+        <div id="waBatchLog" class="muted" style="max-height:140px;overflow-y:auto;font-size:0.78rem;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btnWaBatchCancel">Close</button>
+        <button type="submit" class="btn btn-orange" id="btnWaBatchStart">Start Cloud API Send</button>
+      </div>
+    `;
+
+    let stopRequested = false;
+    app().openModal("Official WhatsApp Cloud API — Batch Send", html, async (e) => {
+      e.preventDefault();
+      const limit = Math.max(1, Math.min(pending.length, parseInt(document.getElementById("waBatchLimit").value, 10) || 1));
+      const targets = pending.slice(0, limit);
+      const startBtn = document.getElementById("btnWaBatchStart");
+      const cancelBtn = document.getElementById("btnWaBatchCancel");
+      const progBox = document.getElementById("waBatchProgressBox");
+      const logEl = document.getElementById("waBatchLog");
+
+      stopRequested = false;
+      startBtn.disabled = true;
+      startBtn.textContent = "Sending...";
+      cancelBtn.textContent = "Stop";
+      progBox.hidden = false;
+
+      let sent = 0;
+      let failed = 0;
+      for (let i = 0; i < targets.length; i++) {
+        if (stopRequested) {
+          logEl.innerHTML = `<div>Stopped by user after ${sent + failed} runner(s).</div>` + logEl.innerHTML;
+          break;
+        }
+        const r = targets[i];
+        try {
+          await sendRunnerViaCloudApi(r, null);
+          sent += 1;
+          logEl.innerHTML = `<div style="color:var(--green);">✓ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) sent</div>` + logEl.innerHTML;
+        } catch (err) {
+          failed += 1;
+          logEl.innerHTML = `<div style="color:var(--red);">✕ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}): ${app().esc(err.message)}</div>` + logEl.innerHTML;
+        }
+        document.getElementById("waProgSent").textContent = String(sent);
+        document.getElementById("waProgFail").textContent = String(failed);
+        document.getElementById("waProgRem").textContent = String(targets.length - (i + 1));
+        if (i < targets.length - 1 && !stopRequested) {
+          await new Promise((resolve) => setTimeout(resolve, 350));
+        }
+      }
+      startBtn.disabled = false;
+      startBtn.textContent = "Done";
+      cancelBtn.textContent = "Close";
+      app().showToast(`Batch finished: ${sent} sent, ${failed} failed`);
+    });
+
+    document.getElementById("btnWaBatchCancel").onclick = () => {
+      if (document.getElementById("btnWaBatchStart")?.textContent === "Sending...") {
+        stopRequested = true;
+      } else {
+        app().closeModal();
+      }
     };
   }
 
@@ -904,6 +1058,7 @@
   // EVENT LISTENERS
   document.getElementById("btnOpenExcelModal")?.addEventListener("click", openExcelUploadModal);
   document.getElementById("btnOneClickBib")?.addEventListener("click", openOneClickBibModal);
+  document.getElementById("btnSendCloudWaBatch")?.addEventListener("click", openCloudWaBatchModal);
   document.getElementById("btnAddRaceRunner")?.addEventListener("click", () => openRunnerDrawer(null));
 
   document.getElementById("btnToggleUploadedFiles")?.addEventListener("click", () => {
