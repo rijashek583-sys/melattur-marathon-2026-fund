@@ -694,7 +694,7 @@
     lines.push(``);
     lines.push(`Date: ${ev?.date || "Sunday, 20 December 2026"}`);
     lines.push(`${ev?.reportingTime || "Reporting: 6:00 AM"} | ${ev?.flagOffTime || "Flag-off: 6:30 AM onwards"}`);
-    lines.push(`Venue: ${ev?.venue || "Melattur, Malappuram, Kerala"}`);
+    lines.push(`Venue: ${ev?.venue || "Jamjoom, Melattur"}`);
     lines.push(`Please carry this pass for race kit collection.`);
     return lines.join("\n");
   }
