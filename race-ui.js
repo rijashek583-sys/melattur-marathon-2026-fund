@@ -149,10 +149,12 @@
     }
 
     // Compact Summary Counters
+    const apiSentCount = runners.filter((r) => (r.whatsappAttempts || []).some((a) => a.method === "cloud_api")).length;
     document.getElementById("dirCompactStats").innerHTML = `
       <div class="cstat"><span>Total</span><strong>${o.totalRunners}</strong></div>
       <div class="cstat"><span>BIB Assigned</span><strong>${o.bibAssigned ?? runners.filter((r) => r.bibNumber).length}</strong></div>
       ${!isVolunteer() ? `<div class="cstat done"><span>WA Sent</span><strong>${o.whatsappSent ?? 0}</strong></div>` : ""}
+      ${!isVolunteer() ? `<div class="cstat done"><span>API Sent</span><strong>${apiSentCount}</strong></div>` : ""}
       <div class="cstat done"><span>BIB Collected</span><strong>${o.physicalBibDistributed}</strong></div>
       <div class="cstat done"><span>Jersey</span><strong>${o.jerseysDistributed}</strong></div>
       <div class="cstat done"><span>Food</span><strong>${o.foodDistributed}</strong></div>
