@@ -940,7 +940,13 @@
 
     const html = `
       <div class="list-stack" style="margin-bottom:10px;">
-        <div class="list-row"><span>Template</span><strong>${app().esc(cfg.templateName)} (${app().esc(cfg.templateLang)})</strong></div>
+        <div class="list-row">
+          <span>Template: <strong>${app().esc(cfg.templateName)}</strong> (${app().esc(cfg.templateLang)})</span>
+          <span style="display:inline-flex;align-items:center;gap:6px;">
+            <span id="waTplStatusBadge" class="pill">Unknown</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btnCheckTplStatus">Check Status</button>
+          </span>
+        </div>
         <div class="list-row"><span>Pending Cloud API Send</span><strong id="waTargetTotal">${initialTargets.length}</strong></div>
       </div>
       ${manualOnlyCount > 0 ? `
@@ -1030,6 +1036,36 @@
       if (lim) {
         lim.max = String(Math.max(1, list.length));
         lim.value = String(Math.min(250, list.length));
+      }
+    });
+
+    document.getElementById("btnCheckTplStatus")?.addEventListener("click", async () => {
+      const btn = document.getElementById("btnCheckTplStatus");
+      const badge = document.getElementById("waTplStatusBadge");
+      btn.disabled = true;
+      btn.textContent = "Checking...";
+      try {
+        const res = await fetch("/api/whatsapp-send?checkTemplate=1", { credentials: "same-origin" });
+        const d = await res.json();
+        if (!res.ok || !d.ok) {
+          badge.className = "pill pill-red";
+          badge.textContent = d.error || "Check failed";
+        } else if (d.status === "APPROVED") {
+          badge.className = "pill pill-green";
+          badge.textContent = `✓ Active (${d.category || "Approved"})`;
+        } else if (d.status === "PENDING") {
+          badge.className = "pill pill-orange";
+          badge.textContent = "⏳ Reviewing";
+        } else {
+          badge.className = "pill pill-red";
+          badge.textContent = `${d.label}${d.rejectedReason ? `: ${d.rejectedReason}` : ""}`;
+        }
+      } catch {
+        badge.className = "pill pill-red";
+        badge.textContent = "Network error";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Check Status";
       }
     });
 

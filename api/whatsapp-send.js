@@ -6,6 +6,7 @@ const { requireAuth } = require("./_lib/security");
 const raceDb = require("./_lib/race-db");
 
 const DEFAULT_PHONE_NUMBER_ID = "1538615782671947";
+const DEFAULT_WABA_ID = "4679278542390034";
 const DEFAULT_TEMPLATE_NAME = "runner_pass_2026";
 const DEFAULT_TEMPLATE_LANG = "en";
 const DEFAULT_COMMUNITY_LINK = "https://chat.whatsapp.com/DE8uJGPMJurBzTUzJvx7IW";
@@ -17,6 +18,7 @@ function getConfig() {
   return {
     token: String(process.env.WHATSAPP_CLOUD_TOKEN || "").trim(),
     phoneNumberId: String(process.env.WHATSAPP_PHONE_NUMBER_ID || DEFAULT_PHONE_NUMBER_ID).trim(),
+    wabaId: String(process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || DEFAULT_WABA_ID).trim(),
     templateName: String(process.env.WHATSAPP_TEMPLATE_NAME || DEFAULT_TEMPLATE_NAME).trim(),
     templateLang: String(process.env.WHATSAPP_TEMPLATE_LANG || DEFAULT_TEMPLATE_LANG).trim(),
     communityLink: String(process.env.WHATSAPP_COMMUNITY_LINK || DEFAULT_COMMUNITY_LINK).trim(),
@@ -134,6 +136,37 @@ module.exports = async (req, res) => {
   if (req.method === "GET") {
     const session = requireAuth(req, res, ["admin"], false);
     if (!session) return;
+    if (String(req.query?.checkTemplate || "") === "1") {
+      if (!cfg.token) {
+        return res.status(503).json({ ok: false, error: "WHATSAPP_CLOUD_TOKEN is not configured yet." });
+      }
+      try {
+        const fetchFn = req._mockFetch || fetch;
+        const url = `https://graph.facebook.com/${GRAPH_VERSION}/${cfg.wabaId}/message_templates?name=${encodeURIComponent(cfg.templateName)}`;
+        const r = await fetchFn(url, { headers: { Authorization: `Bearer ${cfg.token}` } });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          return res.status(502).json({ ok: false, error: data?.error?.message || `Meta API error (${r.status})` });
+        }
+        const list = Array.isArray(data.data) ? data.data : [];
+        const tpl = list.find((t) => t.name === cfg.templateName && t.language === cfg.templateLang) || list[0];
+        if (!tpl) {
+          return res.status(404).json({ ok: false, error: `Template "${cfg.templateName}" not found in Meta.` });
+        }
+        const st = String(tpl.status || "UNKNOWN").toUpperCase();
+        const label = st === "APPROVED" ? "Active (Approved)" : st === "PENDING" ? "Reviewing (Pending)" : st;
+        return res.status(200).json({
+          ok: true,
+          status: st,
+          label,
+          category: tpl.category || "",
+          language: tpl.language || cfg.templateLang,
+          rejectedReason: tpl.rejected_reason || "",
+        });
+      } catch (err) {
+        return res.status(502).json({ ok: false, error: err.message || "Could not check template status" });
+      }
+    }
     return res.status(200).json({
       ok: true,
       configured: Boolean(cfg.token && cfg.phoneNumberId),
