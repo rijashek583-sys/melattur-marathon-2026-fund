@@ -882,8 +882,9 @@
     return canvas.toDataURL("image/png");
   }
 
-  async function sendRunnerViaCloudApi(r, existingCanvas = null) {
-    const imageBase64 = await renderPassPngDataUrl(r, existingCanvas);
+  async function sendRunnerViaCloudApi(r, existingCanvas = null, templateName = "runner_pass_2026") {
+    const isBibCol = templateName === "bib_collection_2026";
+    const imageBase64 = isBibCol ? undefined : await renderPassPngDataUrl(r, existingCanvas);
     const csrfMatch = document.cookie.match(/(?:^|;\s*)mm26_csrf=([^;]+)/);
     const csrfToken = csrfMatch ? decodeURIComponent(csrfMatch[1]) : "";
     const res = await fetch("/api/whatsapp-send", {
@@ -895,7 +896,8 @@
       },
       body: JSON.stringify({
         runnerId: r.id,
-        imageBase64,
+        template: templateName,
+        ...(imageBase64 ? { imageBase64 } : {}),
         expectedVersion: raceState?.version,
       }),
     });
@@ -909,6 +911,25 @@
       throw new Error(data.error || `API Error (${res.status})`);
     }
     return data;
+  }
+
+  function hasTplSent(runner, tplName) {
+    if (runner.whatsappTemplates?.[tplName]?.status === "sent") return true;
+    return (runner.whatsappAttempts || []).some(
+      (a) => a.method === "cloud_api" && (a.template || "runner_pass_2026") === tplName
+    );
+  }
+
+  function get24hUniqueCloudApiCount(runners) {
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    let count = 0;
+    (runners || []).forEach((r) => {
+      const sentRecent = (r.whatsappAttempts || []).some(
+        (a) => a.method === "cloud_api" && Date.parse(a.at || "") >= cutoff
+      );
+      if (sentRecent) count += 1;
+    });
+    return count;
   }
 
   async function openCloudWaBatchModal() {
@@ -925,47 +946,51 @@
       return;
     }
 
+    const passTpl = cfg.templateName || "runner_pass_2026";
+    const colTpl = cfg.bibCollectionTemplate || "bib_collection_2026";
     const allAssigned = (raceState?.runners || []).filter((r) => r.bibNumber);
-    const pendingOnly = allAssigned.filter(
-      (r) => r.distribution?.whatsappSent?.status !== "done" || r.needsResend
-    );
-    const notSentViaCloudApi = allAssigned.filter(
-      (r) => !(r.whatsappAttempts || []).some((a) => a.method === "cloud_api") || r.needsResend
-    );
-    if (notSentViaCloudApi.length === 0 && pendingOnly.length === 0) {
-      app().showToast("All assigned runners have already received the updated pass via Cloud API!");
-      return;
-    }
+    const sentLast24h = get24hUniqueCloudApiCount(allAssigned);
+    const remainingDailyQuota = Math.max(0, 250 - sentLast24h);
 
-    const initialTargets = notSentViaCloudApi.length > 0 ? notSentViaCloudApi : pendingOnly;
-    const manualOnlyCount = Math.max(0, notSentViaCloudApi.length - pendingOnly.length);
+    const pendingPass = allAssigned.filter((r) => !hasTplSent(r, passTpl) || r.needsResend);
+    const pendingCol = allAssigned.filter((r) => !hasTplSent(r, colTpl));
+    const pendingEither = allAssigned.filter((r) => !hasTplSent(r, passTpl) || !hasTplSent(r, colTpl) || r.needsResend);
+
+    let bibColApproved = false;
 
     const html = `
       <div class="list-stack" style="margin-bottom:10px;">
         <div class="list-row">
-          <span>Template: <strong>${app().esc(cfg.templateName)}</strong> (${app().esc(cfg.templateLang)})</span>
+          <span><strong>${app().esc(passTpl)}</strong> (${app().esc(cfg.templateLang)})</span>
+          <span id="waPassStatusBadge" class="pill">Checking...</span>
+        </div>
+        <div class="list-row">
+          <span><strong>${app().esc(colTpl)}</strong> (${app().esc(cfg.templateLang)})</span>
           <span style="display:inline-flex;align-items:center;gap:6px;">
-            <span id="waTplStatusBadge" class="pill">Unknown</span>
-            <button type="button" class="btn btn-outline btn-sm" id="btnCheckTplStatus">Check Status</button>
+            <span id="waColStatusBadge" class="pill">Checking...</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btnCheckTplStatus">Refresh</button>
           </span>
         </div>
-        <div class="list-row"><span>Pending Cloud API Send</span><strong id="waTargetTotal">${initialTargets.length}</strong></div>
+        <div class="list-row"><span>24h Daily Limit Used</span><strong>${sentLast24h} / 250 unique runners</strong></div>
+        <div class="list-row"><span>Pending for Selected Mode</span><strong id="waTargetTotal">${pendingEither.length}</strong></div>
       </div>
-      ${manualOnlyCount > 0 ? `
-        <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:0.84rem;">
-          <input type="checkbox" id="waIncludeManual" checked />
-          Include ${manualOnlyCount} earlier manual-sent runner(s) (send updated pass)
-        </label>
-      ` : ""}
       <div class="field">
-        <label>How many to send in this batch? (New accounts allow 250/day)</label>
-        <input type="number" class="input" id="waBatchLimit" min="1" max="${initialTargets.length}" value="${Math.min(250, initialTargets.length)}" required />
+        <label>Send Mode</label>
+        <select id="waBatchMode" class="select">
+          <option value="both">Both: ${app().esc(passTpl)} first, then ${app().esc(colTpl)} (if Approved)</option>
+          <option value="pass">${app().esc(passTpl)} Only (${pendingPass.length} pending)</option>
+          <option value="collection">${app().esc(colTpl)} Only (${pendingCol.length} pending — requires Approved)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>How many unique runners in this batch? (Remaining today: ${remainingDailyQuota})</label>
+        <input type="number" class="input" id="waBatchLimit" min="1" max="${Math.max(1, pendingEither.length)}" value="${Math.max(1, Math.min(remainingDailyQuota || 250, pendingEither.length))}" required />
       </div>
       <div id="waBatchProgressBox" hidden style="margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:#F8FAFC;">
         <div style="display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:6px;">
           <span>Sent: <strong id="waProgSent" style="color:var(--green);">0</strong></span>
           <span>Failed: <strong id="waProgFail" style="color:var(--red);">0</strong></span>
-          <span>Remaining: <strong id="waProgRem">${initialTargets.length}</strong></span>
+          <span>Remaining: <strong id="waProgRem">${pendingEither.length}</strong></span>
         </div>
         <div id="waBatchLog" class="muted" style="max-height:140px;overflow-y:auto;font-size:0.78rem;"></div>
       </div>
@@ -977,16 +1002,68 @@
 
     let stopRequested = false;
     function getActiveTargets() {
-      const inc = document.getElementById("waIncludeManual");
-      if (inc && !inc.checked) return pendingOnly;
-      return notSentViaCloudApi;
+      const mode = document.getElementById("waBatchMode")?.value || "both";
+      if (mode === "pass") return pendingPass;
+      if (mode === "collection") return pendingCol;
+      return bibColApproved ? pendingEither : pendingPass;
+    }
+
+    function updateBatchCountUI() {
+      const list = getActiveTargets();
+      document.getElementById("waTargetTotal").textContent = String(list.length);
+      const lim = document.getElementById("waBatchLimit");
+      if (lim) {
+        lim.max = String(Math.max(1, list.length));
+        lim.value = String(Math.max(1, Math.min(remainingDailyQuota || 250, list.length)));
+      }
+      const mode = document.getElementById("waBatchMode")?.value || "both";
+      const startBtn = document.getElementById("btnWaBatchStart");
+      if (startBtn && startBtn.textContent !== "Sending...") {
+        startBtn.disabled = (mode === "collection" && !bibColApproved) || list.length === 0;
+      }
+    }
+
+    async function refreshTemplateStatuses() {
+      const btn = document.getElementById("btnCheckTplStatus");
+      const passBadge = document.getElementById("waPassStatusBadge");
+      const colBadge = document.getElementById("waColStatusBadge");
+      if (btn) { btn.disabled = true; btn.textContent = "..."; }
+      try {
+        const res = await fetch("/api/whatsapp-send?checkTemplate=1", { credentials: "same-origin" });
+        const d = await res.json();
+        const tpls = d.templates || {};
+        const p = tpls[passTpl] || { status: d.status, label: d.label, category: d.category, approved: d.status === "APPROVED" };
+        const c = tpls[colTpl] || { status: "NOT_FOUND", label: "Not Found", approved: false };
+        bibColApproved = Boolean(c.approved);
+
+        const paint = (el, info) => {
+          if (!el) return;
+          if (!res.ok || !d.ok) { el.className = "pill pill-red"; el.textContent = d.error || "Error"; }
+          else if (info.approved) { el.className = "pill pill-green"; el.textContent = `✓ Active (${info.category || "UTILITY"})`; }
+          else if (info.status === "PENDING") { el.className = "pill pill-orange"; el.textContent = "⏳ Reviewing"; }
+          else { el.className = "pill pill-red"; el.textContent = info.label || info.status; }
+        };
+        paint(passBadge, p);
+        paint(colBadge, c);
+        updateBatchCountUI();
+      } catch {
+        if (passBadge) { passBadge.className = "pill pill-red"; passBadge.textContent = "Network error"; }
+        if (colBadge) { colBadge.className = "pill pill-red"; colBadge.textContent = "Network error"; }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Refresh"; }
+      }
     }
 
     app().openModal("Official WhatsApp Cloud API — Batch Send", html, async (e) => {
       e.preventDefault();
+      const mode = document.getElementById("waBatchMode")?.value || "both";
+      if (mode === "collection" && !bibColApproved) {
+        app().showToast(`${colTpl} is not APPROVED yet.`);
+        return;
+      }
       const activeList = getActiveTargets();
       if (activeList.length === 0) {
-        app().showToast("No runners selected to send.");
+        app().showToast("No pending runners for this mode.");
         return;
       }
       const limit = Math.max(1, Math.min(activeList.length, parseInt(document.getElementById("waBatchLimit").value, 10) || 1));
@@ -1006,17 +1083,35 @@
       let failed = 0;
       for (let i = 0; i < targets.length; i++) {
         if (stopRequested) {
-          logEl.innerHTML = `<div>Stopped by user after ${sent + failed} runner(s).</div>` + logEl.innerHTML;
+          logEl.innerHTML = `<div>Stopped by user after ${i} runner(s).</div>` + logEl.innerHTML;
           break;
         }
         const r = targets[i];
-        try {
-          await sendRunnerViaCloudApi(r, null);
-          sent += 1;
-          logEl.innerHTML = `<div style="color:var(--green);">✓ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) sent</div>` + logEl.innerHTML;
-        } catch (err) {
-          failed += 1;
-          logEl.innerHTML = `<div style="color:var(--red);">✕ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}): ${app().esc(err.message)}</div>` + logEl.innerHTML;
+        let runnerOk = true;
+        if (mode === "both" || mode === "pass") {
+          if (!hasTplSent(r, passTpl) || r.needsResend) {
+            try {
+              await sendRunnerViaCloudApi(r, null, passTpl);
+              sent += 1;
+              logEl.innerHTML = `<div style="color:var(--green);">✓ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) [${passTpl}]</div>` + logEl.innerHTML;
+            } catch (err) {
+              runnerOk = false;
+              failed += 1;
+              logEl.innerHTML = `<div style="color:var(--red);">✕ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) [${passTpl}]: ${app().esc(err.message)}</div>` + logEl.innerHTML;
+            }
+          }
+        }
+        if (runnerOk && (mode === "collection" || (mode === "both" && bibColApproved))) {
+          if (!hasTplSent(r, colTpl)) {
+            try {
+              await sendRunnerViaCloudApi(r, null, colTpl);
+              sent += 1;
+              logEl.innerHTML = `<div style="color:var(--green);">✓ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) [${colTpl}]</div>` + logEl.innerHTML;
+            } catch (err) {
+              failed += 1;
+              logEl.innerHTML = `<div style="color:var(--red);">✕ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) [${colTpl}]: ${app().esc(err.message)}</div>` + logEl.innerHTML;
+            }
+          }
         }
         document.getElementById("waProgSent").textContent = String(sent);
         document.getElementById("waProgFail").textContent = String(failed);
@@ -1031,45 +1126,9 @@
       app().showToast(`Batch finished: ${sent} sent, ${failed} failed`);
     });
 
-    document.getElementById("waIncludeManual")?.addEventListener("change", () => {
-      const list = getActiveTargets();
-      document.getElementById("waTargetTotal").textContent = String(list.length);
-      const lim = document.getElementById("waBatchLimit");
-      if (lim) {
-        lim.max = String(Math.max(1, list.length));
-        lim.value = String(Math.min(250, list.length));
-      }
-    });
-
-    document.getElementById("btnCheckTplStatus")?.addEventListener("click", async () => {
-      const btn = document.getElementById("btnCheckTplStatus");
-      const badge = document.getElementById("waTplStatusBadge");
-      btn.disabled = true;
-      btn.textContent = "Checking...";
-      try {
-        const res = await fetch("/api/whatsapp-send?checkTemplate=1", { credentials: "same-origin" });
-        const d = await res.json();
-        if (!res.ok || !d.ok) {
-          badge.className = "pill pill-red";
-          badge.textContent = d.error || "Check failed";
-        } else if (d.status === "APPROVED") {
-          badge.className = "pill pill-green";
-          badge.textContent = `✓ Active (${d.category || "Approved"})`;
-        } else if (d.status === "PENDING") {
-          badge.className = "pill pill-orange";
-          badge.textContent = "⏳ Reviewing";
-        } else {
-          badge.className = "pill pill-red";
-          badge.textContent = `${d.label}${d.rejectedReason ? `: ${d.rejectedReason}` : ""}`;
-        }
-      } catch {
-        badge.className = "pill pill-red";
-        badge.textContent = "Network error";
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Check Status";
-      }
-    });
+    document.getElementById("waBatchMode")?.addEventListener("change", updateBatchCountUI);
+    document.getElementById("btnCheckTplStatus")?.addEventListener("click", refreshTemplateStatuses);
+    refreshTemplateStatuses();
 
     document.getElementById("btnWaBatchCancel").onclick = () => {
       if (document.getElementById("btnWaBatchStart")?.textContent === "Sending...") {

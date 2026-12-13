@@ -121,6 +121,64 @@ async function run() {
   assert.strictEqual(afterOk.whatsappAttempts.at(-1).wamid, "wamid.HBgMOTE5ODQ3");
   assert.strictEqual(calls.length, 2);
 
+  // 5. GET ?checkTemplate=1 returns both runner_pass_2026 and bib_collection_2026 statuses
+  const checkFetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      data: [
+        { name: "runner_pass_2026", language: "en", status: "APPROVED", category: "UTILITY" },
+        { name: "bib_collection_2026", language: "en", status: "PENDING", category: "UTILITY" },
+      ],
+    }),
+  });
+  const chkReq = makeReqRes("GET", null, "admin", checkFetch);
+  chkReq.req.query = { checkTemplate: "1" };
+  await waHandler(chkReq.req, chkReq.res);
+  assert.strictEqual(chkReq.out().statusCode, 200);
+  assert.strictEqual(chkReq.out().body.templates.runner_pass_2026.approved, true);
+  assert.strictEqual(chkReq.out().body.templates.bib_collection_2026.approved, false);
+  assert.strictEqual(chkReq.out().body.templates.bib_collection_2026.status, "PENDING");
+
+  // 6. POST bib_collection_2026 is blocked (400) when PENDING
+  const pendingColPost = makeReqRes("POST", { runnerId: runner.id, template: "bib_collection_2026" }, "admin", checkFetch);
+  await waHandler(pendingColPost.req, pendingColPost.res);
+  assert.strictEqual(pendingColPost.out().statusCode, 400);
+  assert(pendingColPost.out().body.error.includes("PENDING"));
+
+  // 7. POST bib_collection_2026 succeeds (200) when APPROVED, text-only with 4 params, preserving runner_pass_2026
+  const approvedColFetch = async (url, opts) => {
+    if (url.includes("/message_templates")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            { name: "runner_pass_2026", language: "en", status: "APPROVED", category: "UTILITY" },
+            { name: "bib_collection_2026", language: "en", status: "APPROVED", category: "UTILITY" },
+          ],
+        }),
+      };
+    }
+    const payload = JSON.parse(opts.body);
+    assert.strictEqual(payload.to, "919847012345");
+    assert.strictEqual(payload.template.name, "bib_collection_2026");
+    assert.strictEqual(payload.template.language.code, "en");
+    assert.strictEqual(payload.template.components.length, 1);
+    assert.deepStrictEqual(
+      payload.template.components[0].parameters.map((p) => p.text),
+      ["Sanju Test", "1001", "https://wa.me/919400319583", "https://wa.me/919656994927"]
+    );
+    return { ok: true, status: 200, json: async () => ({ messages: [{ id: "wamid.BIBCOL123" }] }) };
+  };
+  const okColPost = makeReqRes("POST", { runnerId: runner.id, template: "bib_collection_2026" }, "admin", approvedColFetch);
+  await waHandler(okColPost.req, okColPost.res);
+  assert.strictEqual(okColPost.out().statusCode, 200);
+  const afterBoth = okColPost.out().body.raceState.runners[0];
+  assert.strictEqual(afterBoth.whatsappTemplates.runner_pass_2026.status, "sent");
+  assert.strictEqual(afterBoth.whatsappTemplates.bib_collection_2026.status, "sent");
+  assert.strictEqual(afterBoth.whatsappTemplates.bib_collection_2026.wamid, "wamid.BIBCOL123");
+
   console.log("ALL WHATSAPP CLOUD API TESTS PASSED!");
 }
 
