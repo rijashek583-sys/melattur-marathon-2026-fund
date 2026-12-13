@@ -96,7 +96,13 @@
       const matchTeam = team === "all" || r.team === team;
       const comp = R.computeRunnerCompletion(r);
       let matchSt = true;
+      const isWa1Done = r.distribution?.whatsappSent?.status === "done" || r.whatsappTemplates?.runner_pass_2026?.status === "sent";
+      const isWa2Done = r.distribution?.whatsapp2Sent?.status === "done" || r.whatsappTemplates?.bib_kit_collection_2026?.status === "sent";
       if (st === "flagged") matchSt = Boolean(r.jerseyFlagged || r.categoryFlagged || (r.warnings && r.warnings.length > 0));
+      else if (st === "wa-sent") matchSt = isWa1Done;
+      else if (st === "wa-pending") matchSt = !isWa1Done;
+      else if (st === "wa2-sent") matchSt = isWa2Done;
+      else if (st === "wa2-pending") matchSt = !isWa2Done;
       else if (st === "complete") matchSt = comp.isComplete;
       else if (st === "pending") matchSt = !comp.isComplete;
       return matchQ && matchCat && matchJer && matchTeam && matchSt;
