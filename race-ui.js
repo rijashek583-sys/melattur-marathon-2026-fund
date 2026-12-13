@@ -150,13 +150,13 @@
 
     // Compact Summary Counters
     const apiSentCount = runners.filter((r) => (r.whatsappAttempts || []).some((a) => a.method === "cloud_api")).length;
-    const kitSentCount = runners.filter((r) => r.whatsappTemplates?.bib_kit_collection_2026?.status === "sent").length;
+    const wa2SentCount = runners.filter((r) => r.distribution?.whatsapp2Sent?.status === "done" || r.whatsappTemplates?.bib_kit_collection_2026?.status === "sent").length;
     document.getElementById("dirCompactStats").innerHTML = `
       <div class="cstat"><span>Total</span><strong>${o.totalRunners}</strong></div>
       <div class="cstat"><span>BIB Assigned</span><strong>${o.bibAssigned ?? runners.filter((r) => r.bibNumber).length}</strong></div>
       ${!isVolunteer() ? `<div class="cstat done"><span>WA Sent</span><strong>${o.whatsappSent ?? 0}</strong></div>` : ""}
       ${!isVolunteer() ? `<div class="cstat done"><span>API Sent</span><strong>${apiSentCount}</strong></div>` : ""}
-      ${!isVolunteer() ? `<div class="cstat done"><span>Kit Msg</span><strong>${kitSentCount}</strong></div>` : ""}
+      ${!isVolunteer() ? `<div class="cstat done"><span>WA 2 Sent</span><strong>${wa2SentCount}</strong></div>` : ""}
       <div class="cstat done"><span>BIB Collected</span><strong>${o.physicalBibDistributed}</strong></div>
       <div class="cstat done"><span>Jersey</span><strong>${o.jerseysDistributed}</strong></div>
       <div class="cstat done"><span>Food</span><strong>${o.foodDistributed}</strong></div>
@@ -236,8 +236,9 @@
             ]
               .filter(Boolean)
               .join(" • ");
-            const waAttempted = (r.whatsappAttempts || []).length > 0;
-            const kitTplSt = r.whatsappTemplates?.bib_kit_collection_2026?.status || "pending";
+            const waAttempted = (r.whatsappAttempts || []).some((a) => (a.template || "runner_pass_2026") === "runner_pass_2026");
+            const wa2Attempted = r.whatsappTemplates?.bib_kit_collection_2026?.status === "sent" || (r.whatsappAttempts || []).some((a) => a.template === "bib_kit_collection_2026");
+            const wa2Checked = r.distribution?.whatsapp2Sent?.status === "done" || r.whatsappTemplates?.bib_kit_collection_2026?.status === "sent";
             const delivSt = r.whatsappDeliveryStatus || "";
             const delivBadge = delivSt === "read"
               ? `<span class="pill pill-green" style="margin-left:4px;font-size:0.68rem;">✓✓ Read</span>`
@@ -262,7 +263,12 @@
               <div style="display:inline-flex;align-items:center;gap:4px;">
                 ${renderCheckCell(r, "whatsappSent", isVolunteer() || readOnlyViewer)}
                 ${isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.72rem;" data-wa-runner="${r.id}" title="Send Runner Pass (${(r.whatsappAttempts || []).length} attempts)">${waAttempted ? "Resend" : "WA"}</button>` : ""}
-                ${isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.7rem;${kitTplSt === "sent" ? "border-color:#059669;color:#059669;background:#ECFDF5;" : kitTplSt === "failed" ? "border-color:#DC2626;color:#DC2626;" : ""}" data-kitmsg-runner="${r.id}" title="Send BIB Collection Notice (bib_kit_collection_2026)">${kitTplSt === "sent" ? "✓ Kit" : kitTplSt === "failed" ? "✕ Kit" : "Kit"}</button>` : ""}
+              </div>
+            </td>
+            <td class="ctr finance-only">
+              <div style="display:inline-flex;align-items:center;gap:4px;">
+                <input type="checkbox" class="dist-check" data-dist-check="${r.id}" data-dist-item="whatsapp2Sent" ${wa2Checked ? "checked" : ""} ${isVolunteer() || readOnlyViewer ? "disabled" : ""} aria-label="whatsapp2Sent" />
+                ${isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.72rem;" data-kitmsg-runner="${r.id}" title="Send BIB Collection Notice (bib_kit_collection_2026)">${wa2Attempted ? "Resend" : "WA 2"}</button>` : ""}
               </div>
             </td>
             <td class="ctr">${renderCheckCell(r, "physicalBib", readOnlyViewer)}</td>
@@ -281,10 +287,10 @@
         `;
           })
           .join("")
-      : `<tr><td colspan="11" style="text-align:center;padding:24px;" class="muted">No runners found. Click "Upload Excel" or "+ Add Runner" to get started.</td></tr>`;
+      : `<tr><td colspan="12" style="text-align:center;padding:24px;" class="muted">No runners found. Click "Upload Excel" or "+ Add Runner" to get started.</td></tr>`;
 
     const KIT_LABELS = [
-      ...(isVolunteer() ? [] : [["whatsappSent", "WA Sent"]]),
+      ...(isVolunteer() ? [] : [["whatsappSent", "WA Sent"], ["whatsapp2Sent", "WA 2 Sent"]]),
       ["physicalBib", "BIB Collected"],
       ["jersey", "Jersey"],
       ["food", "Food"],
@@ -847,7 +853,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-outline btn-sm" id="btnPassDownload">Download PNG</button>
           <button type="button" class="btn btn-primary btn-sm" id="btnPassCloudWa">Send Pass API</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnPassColWa">Send Kit Notice</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnPassColWa">Send WA 2</button>
           <button type="button" class="btn btn-orange btn-sm" id="btnPassShareWa">Manual WhatsApp</button>
         </div>
       </div>
@@ -902,12 +908,12 @@
       btn.textContent = "Sending...";
       try {
         const res = await sendRunnerViaCloudApi(r, null, "bib_kit_collection_2026");
-        app().showToast(`Kit Notice sent (${res.wamid.slice(0, 14)}...)`);
+        app().showToast(`WA 2 sent (${res.wamid.slice(0, 14)}...)`);
       } catch (err) {
-        app().showToast(err.message || "Kit Notice send failed");
+        app().showToast(err.message || "WA 2 send failed");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Send Kit Notice";
+        btn.textContent = "Send WA 2";
       }
     };
   }
@@ -1281,7 +1287,7 @@
     const runnerId = cb.dataset.distCheck;
     const item = cb.dataset.distItem;
     const wantDone = cb.checked;
-    if (!wantDone && item !== "whatsappSent") {
+    if (!wantDone && item !== "whatsappSent" && item !== "whatsapp2Sent") {
       if (!confirm(`Revert "${item}" back to pending?`)) {
         cb.checked = true;
         return;

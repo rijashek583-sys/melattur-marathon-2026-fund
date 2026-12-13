@@ -343,7 +343,9 @@ module.exports = async (req, res) => {
       runner.id,
       (r) => {
         if (!r.distribution) r.distribution = Race.createDefaultDistribution();
-        if (!isBibCollection) {
+        if (isBibCollection) {
+          r.distribution.whatsapp2Sent = { status: "done", updatedAt: now, updatedBy: session.name };
+        } else {
           r.distribution.whatsappSent = { status: "done", updatedAt: now, updatedBy: session.name };
           r.needsResend = false;
         }

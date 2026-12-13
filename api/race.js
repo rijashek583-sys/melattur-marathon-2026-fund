@@ -167,7 +167,7 @@ module.exports = async (req, res) => {
       if (!runner) return res.status(404).json({ ok: false, error: "Runner not found" });
       const itemKey = String(body.item || "").trim();
       const allowedVolunteer = ["physicalBib", "jersey", "food", "medal", "certificate"];
-      const allowedAdmin = Race.DIST_KEYS;
+      const allowedAdmin = [...Race.DIST_KEYS, "whatsapp2Sent"];
       const allowed = session.role === "volunteer" ? allowedVolunteer : allowedAdmin;
       if (!allowed.includes(itemKey)) {
         return res.status(403).json({ ok: false, error: `Not authorized to update distribution item: ${itemKey}` });
