@@ -884,12 +884,14 @@
 
   async function sendRunnerViaCloudApi(r, existingCanvas = null) {
     const imageBase64 = await renderPassPngDataUrl(r, existingCanvas);
+    const csrfMatch = document.cookie.match(/(?:^|;\s*)mm26_csrf=([^;]+)/);
+    const csrfToken = csrfMatch ? decodeURIComponent(csrfMatch[1]) : "";
     const res = await fetch("/api/whatsapp-send", {
       method: "POST",
       credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
-        "X-CSRF-Token": app().getCsrfToken(),
+        "X-CSRF-Token": csrfToken,
       },
       body: JSON.stringify({
         runnerId: r.id,
