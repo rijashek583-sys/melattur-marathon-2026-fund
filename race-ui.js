@@ -150,11 +150,13 @@
 
     // Compact Summary Counters
     const apiSentCount = runners.filter((r) => (r.whatsappAttempts || []).some((a) => a.method === "cloud_api")).length;
+    const kitSentCount = runners.filter((r) => r.whatsappTemplates?.bib_kit_collection_2026?.status === "sent").length;
     document.getElementById("dirCompactStats").innerHTML = `
       <div class="cstat"><span>Total</span><strong>${o.totalRunners}</strong></div>
       <div class="cstat"><span>BIB Assigned</span><strong>${o.bibAssigned ?? runners.filter((r) => r.bibNumber).length}</strong></div>
       ${!isVolunteer() ? `<div class="cstat done"><span>WA Sent</span><strong>${o.whatsappSent ?? 0}</strong></div>` : ""}
       ${!isVolunteer() ? `<div class="cstat done"><span>API Sent</span><strong>${apiSentCount}</strong></div>` : ""}
+      ${!isVolunteer() ? `<div class="cstat done"><span>Kit Msg</span><strong>${kitSentCount}</strong></div>` : ""}
       <div class="cstat done"><span>BIB Collected</span><strong>${o.physicalBibDistributed}</strong></div>
       <div class="cstat done"><span>Jersey</span><strong>${o.jerseysDistributed}</strong></div>
       <div class="cstat done"><span>Food</span><strong>${o.foodDistributed}</strong></div>
@@ -235,6 +237,15 @@
               .filter(Boolean)
               .join(" • ");
             const waAttempted = (r.whatsappAttempts || []).length > 0;
+            const kitTplSt = r.whatsappTemplates?.bib_kit_collection_2026?.status || "pending";
+            const delivSt = r.whatsappDeliveryStatus || "";
+            const delivBadge = delivSt === "read"
+              ? `<span class="pill pill-green" style="margin-left:4px;font-size:0.68rem;">✓✓ Read</span>`
+              : delivSt === "delivered"
+                ? `<span class="pill pill-green" style="margin-left:4px;font-size:0.68rem;">✓✓ Delivered</span>`
+                : delivSt === "failed"
+                  ? `<span class="pill pill-red" style="margin-left:4px;font-size:0.68rem;">✕ WA Failed</span>`
+                  : "";
             const catCfg = R.getCategoryConfig(r.category);
             return `
           <tr>
@@ -242,14 +253,16 @@
             <td>
               ${!isVolunteer() ? `<button type="button" class="runner-link-btn" data-edit-race-runner="${r.id}">${app().esc(r.name)}</button>` : `<strong>${app().esc(r.name)}</strong>`}
               ${r.needsResend ? `<span class="pill pill-red" style="margin-left:4px;">Resend</span>` : ""}
+              ${delivBadge}
               ${flagText ? `<div class="muted" style="color:var(--red);font-size:0.7rem;">⚠ ${app().esc(flagText)}</div>` : ""}
             </td>
             <td><span class="cat-pill ${catCfg.colorClass}">${app().esc(r.category || "—")}</span></td>
             <td class="num"><strong>${r.jerseySize || "—"}</strong></td>
             <td class="ctr">
-              <div style="display:inline-flex;align-items:center;gap:5px;">
+              <div style="display:inline-flex;align-items:center;gap:4px;">
                 ${renderCheckCell(r, "whatsappSent", isVolunteer() || readOnlyViewer)}
-                ${isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.72rem;" data-wa-runner="${r.id}" title="Open WhatsApp (${(r.whatsappAttempts || []).length} attempts)">${waAttempted ? "Resend" : "WA"}</button>` : ""}
+                ${isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.72rem;" data-wa-runner="${r.id}" title="Send Runner Pass (${(r.whatsappAttempts || []).length} attempts)">${waAttempted ? "Resend" : "WA"}</button>` : ""}
+                ${isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.7rem;${kitTplSt === "sent" ? "border-color:#059669;color:#059669;background:#ECFDF5;" : kitTplSt === "failed" ? "border-color:#DC2626;color:#DC2626;" : ""}" data-kitmsg-runner="${r.id}" title="Send BIB Collection Notice (bib_kit_collection_2026)">${kitTplSt === "sent" ? "✓ Kit" : kitTplSt === "failed" ? "✕ Kit" : "Kit"}</button>` : ""}
               </div>
             </td>
             <td class="ctr">${renderCheckCell(r, "physicalBib", readOnlyViewer)}</td>
@@ -795,6 +808,20 @@
     }
   }
 
+  async function triggerBibCollectionSend(runnerId) {
+    const r = raceState.runners.find((x) => x.id === runnerId);
+    if (!r) return;
+    if (!r.bibNumber) { app().showToast("Generate BIB numbers first."); return; }
+    if (!confirm(`Send BIB Collection Notice (bib_kit_collection_2026) to ${r.name} (BIB ${r.bibNumber})?`)) return;
+    try {
+      app().showToast(`Sending BIB Collection notice to ${r.name}...`);
+      const res = await sendRunnerViaCloudApi(r, null, "bib_kit_collection_2026");
+      app().showToast(`BIB Collection sent to ${r.name} (${res.wamid.slice(0, 12)}...)`);
+    } catch (err) {
+      app().showToast(err.message || "BIB Collection send failed");
+    }
+  }
+
   async function openRunnerPassModal(runnerId) {
     const r = raceState?.runners.find((x) => x.id === runnerId);
     if (!r) return;
@@ -819,7 +846,8 @@
         <button type="button" class="btn btn-outline btn-sm" id="btnPassClose">Close</button>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-outline btn-sm" id="btnPassDownload">Download PNG</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btnPassCloudWa">Send via Cloud API</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnPassCloudWa">Send Pass API</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnPassColWa">Send Kit Notice</button>
           <button type="button" class="btn btn-orange btn-sm" id="btnPassShareWa">Manual WhatsApp</button>
         </div>
       </div>
@@ -859,13 +887,27 @@
       btn.disabled = true;
       btn.textContent = "Sending...";
       try {
-        const res = await sendRunnerViaCloudApi(r, canvas);
+        const res = await sendRunnerViaCloudApi(r, canvas, "runner_pass_2026");
         app().showToast(`Sent via Cloud API (${res.wamid.slice(0, 14)}...)`);
       } catch (err) {
         app().showToast(err.message || "Cloud API send failed");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Send via Cloud API";
+        btn.textContent = "Send Pass API";
+      }
+    };
+    document.getElementById("btnPassColWa").onclick = async () => {
+      const btn = document.getElementById("btnPassColWa");
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+      try {
+        const res = await sendRunnerViaCloudApi(r, null, "bib_kit_collection_2026");
+        app().showToast(`Kit Notice sent (${res.wamid.slice(0, 14)}...)`);
+      } catch (err) {
+        app().showToast(err.message || "Kit Notice send failed");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Send Kit Notice";
       }
     };
   }
@@ -1272,6 +1314,9 @@
 
     const waBtn = e.target.closest("[data-wa-runner]");
     if (waBtn) { await triggerWhatsAppHandoff(waBtn.dataset.waRunner); return; }
+
+    const kitMsgBtn = e.target.closest("[data-kitmsg-runner]");
+    if (kitMsgBtn) { await triggerBibCollectionSend(kitMsgBtn.dataset.kitmsgRunner); return; }
 
     const passBtn = e.target.closest("[data-pass-runner]");
     if (passBtn) { openRunnerPassModal(passBtn.dataset.passRunner); return; }

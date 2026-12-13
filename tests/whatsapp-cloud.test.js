@@ -5,6 +5,7 @@ const assert = require("assert");
 const raceDb = require("../api/_lib/race-db");
 const raceHandler = require("../api/race");
 const waHandler = require("../api/whatsapp-send");
+const webhookHandler = require("../api/whatsapp-webhook");
 const { signToken } = require("../api/_lib/security");
 
 function makeReqRes(method, body = null, role = "admin", mockFetch = null) {
@@ -178,6 +179,36 @@ async function run() {
   assert.strictEqual(afterBoth.whatsappTemplates.runner_pass_2026.status, "sent");
   assert.strictEqual(afterBoth.whatsappTemplates.bib_kit_collection_2026.status, "sent");
   assert.strictEqual(afterBoth.whatsappTemplates.bib_kit_collection_2026.wamid, "wamid.BIBCOL123");
+
+  // 8. Webhook GET verification & POST delivery status updates
+  const whGetOk = makeReqRes("GET", null, "admin");
+  whGetOk.req.query = { "hub.mode": "subscribe", "hub.verify_token": "mm26_wa_webhook_2026", "hub.challenge": "123456" };
+  let sentChallenge = null;
+  whGetOk.res.send = (v) => { sentChallenge = v; };
+  await webhookHandler(whGetOk.req, whGetOk.res);
+  assert.strictEqual(whGetOk.out().statusCode, 200);
+  assert.strictEqual(sentChallenge, "123456");
+
+  const whGetBad = makeReqRes("GET", null, "admin");
+  whGetBad.req.query = { "hub.mode": "subscribe", "hub.verify_token": "wrong", "hub.challenge": "123456" };
+  await webhookHandler(whGetBad.req, whGetBad.res);
+  assert.strictEqual(whGetBad.out().statusCode, 403);
+
+  const whPost = makeReqRes("POST", {
+    entry: [{
+      changes: [{
+        value: {
+          statuses: [{ id: "wamid.BIBCOL123", status: "delivered", timestamp: "1797160000" }],
+        },
+      }],
+    }],
+  });
+  await webhookHandler(whPost.req, whPost.res);
+  assert.strictEqual(whPost.out().statusCode, 200);
+  assert.strictEqual(whPost.out().body.updated, 1);
+  const afterWh = await raceDb.loadRaceState();
+  assert.strictEqual(afterWh.runners[0].whatsappDeliveryStatus, "delivered");
+  assert.strictEqual(afterWh.runners[0].whatsappTemplates.bib_kit_collection_2026.deliveryStatus, "delivered");
 
   console.log("ALL WHATSAPP CLOUD API TESTS PASSED!");
 }
