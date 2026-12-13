@@ -245,14 +245,18 @@
             const waAttempted = (r.whatsappAttempts || []).some((a) => (a.template || "runner_pass_2026") === "runner_pass_2026");
             const wa2Attempted = r.whatsappTemplates?.bib_kit_collection_2026?.status === "sent" || (r.whatsappAttempts || []).some((a) => a.template === "bib_kit_collection_2026");
             const wa2Checked = r.distribution?.whatsapp2Sent?.status === "done" || r.whatsappTemplates?.bib_kit_collection_2026?.status === "sent";
-            const delivSt = r.whatsappDeliveryStatus || "";
-            const delivBadge = delivSt === "read"
-              ? `<span class="pill pill-green" style="margin-left:4px;font-size:0.68rem;">✓✓ Read</span>`
-              : delivSt === "delivered"
-                ? `<span class="pill pill-green" style="margin-left:4px;font-size:0.68rem;">✓✓ Delivered</span>`
-                : delivSt === "failed"
-                  ? `<span class="pill pill-red" style="margin-left:4px;font-size:0.68rem;">✕ WA Failed</span>`
-                  : "";
+            const fmtDeliv = (label, st, err) => {
+              if (st === "read") return `<span class="pill pill-green" style="margin-left:4px;font-size:0.68rem;">${label}: ✓✓ Read</span>`;
+              if (st === "delivered") return `<span class="pill pill-green" style="margin-left:4px;font-size:0.68rem;">${label}: ✓✓ Delivered</span>`;
+              if (st === "failed") return `<span class="pill pill-red" style="margin-left:4px;font-size:0.68rem;" title="${app().esc(err || "")}">${label}: ✕ Failed</span>`;
+              return "";
+            };
+            const pDeliv = r.whatsappTemplates?.runner_pass_2026?.deliveryStatus || (!r.whatsappTemplates?.bib_kit_collection_2026 ? r.whatsappDeliveryStatus : "");
+            const cDeliv = r.whatsappTemplates?.bib_kit_collection_2026?.deliveryStatus || "";
+            const delivBadge = [
+              fmtDeliv("WA", pDeliv, r.whatsappTemplates?.runner_pass_2026?.deliveryError),
+              fmtDeliv("WA 2", cDeliv, r.whatsappTemplates?.bib_kit_collection_2026?.deliveryError),
+            ].filter(Boolean).join("");
             const catCfg = R.getCategoryConfig(r.category);
             return `
           <tr>
