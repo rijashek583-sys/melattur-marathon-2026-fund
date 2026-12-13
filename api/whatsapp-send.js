@@ -1,8 +1,8 @@
 // Admin-only Meta WhatsApp Cloud API Sender for Melattur Marathon 2026
 // Supports:
 //  1) runner_pass_2026 (Image Header + 7 body params)
-//  2) bib_collection_2026 (Text-only, no header + 4 body params)
-// Enforces template APPROVED check for bib_collection_2026, tracks per-template status,
+//  2) bib_kit_collection_2026 (Text-only, no header + 4 body params)
+// Enforces template APPROVED check for bib_kit_collection_2026, tracks per-template status,
 // and marks WA Sent ONLY when Meta returns HTTP 200 with a wamid.
 const Race = require("../lib/race");
 const { requireAuth } = require("./_lib/security");
@@ -11,7 +11,7 @@ const raceDb = require("./_lib/race-db");
 const DEFAULT_PHONE_NUMBER_ID = "1538615782671947";
 const DEFAULT_WABA_ID = "4679278542390034";
 const DEFAULT_TEMPLATE_NAME = "runner_pass_2026";
-const DEFAULT_BIB_COLLECTION_TEMPLATE = "bib_collection_2026";
+const DEFAULT_BIB_COLLECTION_TEMPLATE = "bib_kit_collection_2026";
 const DEFAULT_TEMPLATE_LANG = "en";
 const DEFAULT_COMMUNITY_LINK = "https://chat.whatsapp.com/DE8uJGPMJurBzTUzJvx7IW";
 const DEFAULT_HELPDESK_1 = "https://wa.me/919400319583";
@@ -287,7 +287,7 @@ module.exports = async (req, res) => {
 
     const fetchFn = req._mockFetch || fetch;
 
-    // Rule: For bib_collection_2026, always verify it is APPROVED before sending
+    // Rule: For bib_kit_collection_2026, always verify it is APPROVED before sending
     if (isBibCollection) {
       const statuses = await fetchTemplateStatuses(cfg, fetchFn);
       const colInfo = statuses[cfg.bibCollectionTemplate];

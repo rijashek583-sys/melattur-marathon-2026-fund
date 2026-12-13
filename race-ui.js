@@ -883,7 +883,7 @@
   }
 
   async function sendRunnerViaCloudApi(r, existingCanvas = null, templateName = "runner_pass_2026") {
-    const isBibCol = templateName === "bib_collection_2026";
+    const isBibCol = templateName === "bib_kit_collection_2026";
     const imageBase64 = isBibCol ? undefined : await renderPassPngDataUrl(r, existingCanvas);
     const csrfMatch = document.cookie.match(/(?:^|;\s*)mm26_csrf=([^;]+)/);
     const csrfToken = csrfMatch ? decodeURIComponent(csrfMatch[1]) : "";
@@ -947,7 +947,7 @@
     }
 
     const passTpl = cfg.templateName || "runner_pass_2026";
-    const colTpl = cfg.bibCollectionTemplate || "bib_collection_2026";
+    const colTpl = cfg.bibCollectionTemplate || "bib_kit_collection_2026";
     const allAssigned = (raceState?.runners || []).filter((r) => r.bibNumber);
     const sentLast24h = get24hUniqueCloudApiCount(allAssigned);
     const remainingDailyQuota = Math.max(0, 250 - sentLast24h);
