@@ -330,12 +330,14 @@ module.exports = async (req, res) => {
         },
         raceState.version
       ).catch(() => null);
+      const savedErrRunner = savedErrState?.runners?.find((x) => x.id === runner.id) || null;
       return res.status(502).json({
         ok: false,
         template: tplKey,
         error: metaErr.message || "Meta WhatsApp API send failed",
         metaCode: metaErr.metaCode || null,
-        raceState: savedErrState,
+        runner: savedErrRunner,
+        version: savedErrState?.version,
       });
     }
 
@@ -385,7 +387,8 @@ module.exports = async (req, res) => {
     });
 
     const overview = Race.computeRaceOverview(saved);
-    return res.status(200).json({ ok: true, template: tplKey, wamid, mediaId, raceState: saved, overview });
+    const updatedRunner = saved.runners.find((x) => x.id === runner.id) || null;
+    return res.status(200).json({ ok: true, template: tplKey, wamid, mediaId, runner: updatedRunner, version: saved.version, overview });
   } catch (err) {
     return res.status(err.statusCode || 500).json({ ok: false, error: err.message || "WhatsApp Cloud API error" });
   }

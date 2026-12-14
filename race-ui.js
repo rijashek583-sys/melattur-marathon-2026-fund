@@ -971,6 +971,12 @@
       raceState = data.raceState;
       overview = R.computeRaceOverview(raceState);
       renderDirectoryPage();
+    } else if (data.runner && raceState) {
+      const idx = raceState.runners.findIndex((x) => x.id === data.runner.id);
+      if (idx !== -1) raceState.runners[idx] = data.runner;
+      if (data.version) raceState.version = data.version;
+      overview = data.overview || R.computeRaceOverview(raceState);
+      renderDirectoryPage();
     }
     if (!res.ok || !data.ok) {
       throw new Error(data.error || `API Error (${res.status})`);

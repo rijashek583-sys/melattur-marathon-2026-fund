@@ -52,6 +52,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true, updated: 0 });
     }
 
+    const RANK = { sent: 1, delivered: 2, read: 3, failed: 4 };
     let updatedCount = 0;
     const applyUpdates = (state) => {
       updatedCount = 0;
@@ -63,30 +64,50 @@ module.exports = async (req, res) => {
         );
         if (!runner) return;
 
-        runner.whatsappDeliveryStatus = ev.status;
-        runner.whatsappDeliveryAt = ev.at;
-        if (ev.error) runner.waLastError = ev.error.slice(0, 200);
+        let changed = false;
+        const curGlobalRank = RANK[runner.whatsappDeliveryStatus] || 0;
+        const nextRank = RANK[ev.status] || 0;
+        // Skip redundant "sent" callback when already marked sent, and never downgrade read -> delivered
+        if (nextRank > curGlobalRank && !(ev.status === "sent" && runner.distribution?.whatsappSent?.status === "done")) {
+          runner.whatsappDeliveryStatus = ev.status;
+          runner.whatsappDeliveryAt = ev.at;
+          changed = true;
+        }
+        if (ev.error && runner.waLastError !== ev.error.slice(0, 200)) {
+          runner.waLastError = ev.error.slice(0, 200);
+          changed = true;
+        }
 
         if (runner.whatsappTemplates) {
           Object.keys(runner.whatsappTemplates).forEach((tpl) => {
-            if (runner.whatsappTemplates[tpl]?.wamid === ev.wamid) {
-              runner.whatsappTemplates[tpl].deliveryStatus = ev.status;
-              runner.whatsappTemplates[tpl].deliveryAt = ev.at;
-              if (ev.error) runner.whatsappTemplates[tpl].deliveryError = ev.error.slice(0, 200);
-              if (ev.status === "failed") {
-                runner.whatsappTemplates[tpl].status = "failed";
-                if (ev.error) runner.whatsappTemplates[tpl].error = ev.error.slice(0, 200);
+            const tplObj = runner.whatsappTemplates[tpl];
+            if (tplObj?.wamid === ev.wamid) {
+              const curTplRank = RANK[tplObj.deliveryStatus] || 0;
+              const isRedundantSent = ev.status === "sent" && tplObj.status === "sent" && !tplObj.deliveryStatus;
+              if (!isRedundantSent && nextRank > curTplRank) {
+                tplObj.deliveryStatus = ev.status;
+                tplObj.deliveryAt = ev.at;
+                changed = true;
+              }
+              if (ev.error) {
+                tplObj.deliveryError = ev.error.slice(0, 200);
+                changed = true;
+              }
+              if (ev.status === "failed" && tplObj.status !== "failed") {
+                tplObj.status = "failed";
+                if (ev.error) tplObj.error = ev.error.slice(0, 200);
                 if (!runner.distribution) runner.distribution = {};
                 if (tpl === "bib_kit_collection_2026") {
                   runner.distribution.whatsapp2Sent = { status: "pending", updatedAt: ev.at, updatedBy: "webhook" };
                 } else {
                   runner.distribution.whatsappSent = { status: "pending", updatedAt: ev.at, updatedBy: "webhook" };
                 }
+                changed = true;
               }
             }
           });
         }
-        updatedCount += 1;
+        if (changed) updatedCount += 1;
       });
       return updatedCount > 0;
     };

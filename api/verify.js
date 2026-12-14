@@ -50,6 +50,9 @@ module.exports = async (req, res) => {
       payload.runnerId = runner.id;
       payload.version = raceState.version;
       payload.distribution = runner.distribution || Race.createDefaultDistribution();
+      res.setHeader("Cache-Control", "no-store");
+    } else {
+      res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
     }
 
     return res.status(200).json(payload);

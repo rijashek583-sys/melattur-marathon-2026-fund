@@ -83,7 +83,7 @@ async function run() {
   const failPost = makeReqRes("POST", { runnerId: runner.id, imageBase64: VALID_PNG_B64 }, "admin", failFetch);
   await waHandler(failPost.req, failPost.res);
   assert.strictEqual(failPost.out().statusCode, 502);
-  const afterFail = failPost.out().body.raceState.runners[0];
+  const afterFail = failPost.out().body.runner;
   assert.strictEqual(afterFail.distribution.whatsappSent.status, "pending");
   assert(afterFail.waLastError.includes("not on WhatsApp"));
 
@@ -116,7 +116,7 @@ async function run() {
   await waHandler(okPost.req, okPost.res);
   assert.strictEqual(okPost.out().statusCode, 200);
   assert.strictEqual(okPost.out().body.wamid, "wamid.HBgMOTE5ODQ3");
-  const afterOk = okPost.out().body.raceState.runners[0];
+  const afterOk = okPost.out().body.runner;
   assert.strictEqual(afterOk.distribution.whatsappSent.status, "done");
   assert.strictEqual(afterOk.waLastError, "");
   assert.strictEqual(afterOk.whatsappAttempts.at(-1).wamid, "wamid.HBgMOTE5ODQ3");
@@ -175,7 +175,7 @@ async function run() {
   const okColPost = makeReqRes("POST", { runnerId: runner.id, template: "bib_kit_collection_2026" }, "admin", approvedColFetch);
   await waHandler(okColPost.req, okColPost.res);
   assert.strictEqual(okColPost.out().statusCode, 200);
-  const afterBoth = okColPost.out().body.raceState.runners[0];
+  const afterBoth = okColPost.out().body.runner;
   assert.strictEqual(afterBoth.whatsappTemplates.runner_pass_2026.status, "sent");
   assert.strictEqual(afterBoth.whatsappTemplates.bib_kit_collection_2026.status, "sent");
   assert.strictEqual(afterBoth.whatsappTemplates.bib_kit_collection_2026.wamid, "wamid.BIBCOL123");
