@@ -73,6 +73,16 @@ module.exports = async (req, res) => {
               runner.whatsappTemplates[tpl].deliveryStatus = ev.status;
               runner.whatsappTemplates[tpl].deliveryAt = ev.at;
               if (ev.error) runner.whatsappTemplates[tpl].deliveryError = ev.error.slice(0, 200);
+              if (ev.status === "failed") {
+                runner.whatsappTemplates[tpl].status = "failed";
+                if (ev.error) runner.whatsappTemplates[tpl].error = ev.error.slice(0, 200);
+                if (!runner.distribution) runner.distribution = {};
+                if (tpl === "bib_kit_collection_2026") {
+                  runner.distribution.whatsapp2Sent = { status: "pending", updatedAt: ev.at, updatedBy: "webhook" };
+                } else {
+                  runner.distribution.whatsappSent = { status: "pending", updatedAt: ev.at, updatedBy: "webhook" };
+                }
+              }
             }
           });
         }

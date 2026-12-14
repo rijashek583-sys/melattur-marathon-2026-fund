@@ -98,11 +98,18 @@
       let matchSt = true;
       const isWa1Done = r.distribution?.whatsappSent?.status === "done" || r.whatsappTemplates?.runner_pass_2026?.status === "sent";
       const isWa2Done = r.distribution?.whatsapp2Sent?.status === "done" || r.whatsappTemplates?.bib_kit_collection_2026?.status === "sent";
+      const isWaFailed =
+        r.whatsappDeliveryStatus === "failed" ||
+        r.whatsappTemplates?.runner_pass_2026?.status === "failed" ||
+        r.whatsappTemplates?.runner_pass_2026?.deliveryStatus === "failed" ||
+        r.whatsappTemplates?.bib_kit_collection_2026?.status === "failed" ||
+        r.whatsappTemplates?.bib_kit_collection_2026?.deliveryStatus === "failed";
       if (st === "flagged") matchSt = Boolean(r.jerseyFlagged || r.categoryFlagged || (r.warnings && r.warnings.length > 0));
       else if (st === "wa-sent") matchSt = isWa1Done;
       else if (st === "wa-pending") matchSt = !isWa1Done;
       else if (st === "wa2-sent") matchSt = isWa2Done;
       else if (st === "wa2-pending") matchSt = !isWa2Done;
+      else if (st === "wa-failed") matchSt = isWaFailed;
       else if (st === "complete") matchSt = comp.isComplete;
       else if (st === "pending") matchSt = !comp.isComplete;
       return matchQ && matchCat && matchJer && matchTeam && matchSt;
@@ -1175,7 +1182,7 @@
         document.getElementById("waProgFail").textContent = String(failed);
         document.getElementById("waProgRem").textContent = String(targets.length - (i + 1));
         if (i < targets.length - 1 && !stopRequested) {
-          await new Promise((resolve) => setTimeout(resolve, 350));
+          await new Promise((resolve) => setTimeout(resolve, 1500));
         }
       }
       startBtn.disabled = false;

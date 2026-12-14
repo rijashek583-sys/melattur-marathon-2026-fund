@@ -210,6 +210,22 @@ async function run() {
   assert.strictEqual(afterWh.runners[0].whatsappDeliveryStatus, "delivered");
   assert.strictEqual(afterWh.runners[0].whatsappTemplates.bib_kit_collection_2026.deliveryStatus, "delivered");
 
+  // 9. Webhook failure automatically unticks whatsapp2Sent and sets status="failed"
+  const whFail = makeReqRes("POST", {
+    entry: [{
+      changes: [{
+        value: {
+          statuses: [{ id: "wamid.BIBCOL123", status: "failed", timestamp: "1797160100", errors: [{ title: "Spam Rate limit hit" }] }],
+        },
+      }],
+    }],
+  });
+  await webhookHandler(whFail.req, whFail.res);
+  assert.strictEqual(whFail.out().statusCode, 200);
+  const afterFailWh = await raceDb.loadRaceState();
+  assert.strictEqual(afterFailWh.runners[0].whatsappTemplates.bib_kit_collection_2026.status, "failed");
+  assert.strictEqual(afterFailWh.runners[0].distribution.whatsapp2Sent.status, "pending");
+
   console.log("ALL WHATSAPP CLOUD API TESTS PASSED!");
 }
 
