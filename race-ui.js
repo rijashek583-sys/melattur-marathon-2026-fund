@@ -1060,10 +1060,10 @@
 
   function isQuotaOrRateLimitError(err) {
     const code = Number(err?.metaCode);
-    if ([4, 17, 32, 613, 130429, 131048, 131056].includes(code)) return true;
+    if ([4, 17, 32, 200, 613, 130429, 131042, 131048, 131056].includes(code)) return true;
     if (Number(err?.httpStatus) === 429) return true;
     const msg = String(err?.message || "");
-    return /rate\s*limit|spam|quota|too many|limit\s*reached/i.test(msg);
+    return /rate\s*limit|spam|quota|too many|limit\s*reached|api\s*access\s*blocked|payment/i.test(msg);
   }
 
   function showQuotaExhaustedPopup(resetInfo, detailText = "") {
@@ -1313,7 +1313,9 @@
         }
       }
       startBtn.disabled = false;
+      startBtn.type = "button";
       startBtn.textContent = "Done";
+      startBtn.onclick = () => app().closeModal();
       cancelBtn.textContent = "Close";
       const postResetInfo = get24hQuotaResetInfo(raceState?.runners || []);
       const postRemaining = Math.max(0, 250 - get24hUniqueCloudApiCount((raceState?.runners || []).filter((x) => x.bibNumber)));
