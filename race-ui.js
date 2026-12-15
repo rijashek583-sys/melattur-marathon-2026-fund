@@ -1261,11 +1261,13 @@
         }
         const r = targets[i];
         let runnerOk = true;
+        let sentPassThisRunner = false;
         if (mode === "both" || mode === "pass") {
           if (!hasTplSent(r, passTpl) || r.needsResend) {
             try {
               await sendRunnerViaCloudApi(r, null, passTpl);
               sent += 1;
+              sentPassThisRunner = true;
               logEl.innerHTML = `<div style="color:var(--green);">✓ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) [${passTpl}]</div>` + logEl.innerHTML;
             } catch (err) {
               runnerOk = false;
@@ -1278,18 +1280,23 @@
             }
           }
         }
-        if (!quotaStopped && runnerOk && (mode === "collection" || (mode === "both" && bibColApproved))) {
+        if (!quotaStopped && !stopRequested && runnerOk && (mode === "collection" || (mode === "both" && bibColApproved))) {
           if (!hasTplSent(r, colTpl)) {
-            try {
-              await sendRunnerViaCloudApi(r, null, colTpl);
-              sent += 1;
-              logEl.innerHTML = `<div style="color:var(--green);">✓ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) [${colTpl}]</div>` + logEl.innerHTML;
-            } catch (err) {
-              failed += 1;
-              logEl.innerHTML = `<div style="color:var(--red);">✕ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) [${colTpl}]: ${app().esc(err.message)}</div>` + logEl.innerHTML;
-              if (isQuotaOrRateLimitError(err)) {
-                quotaStopped = true;
-                quotaReason = err.message;
+            if (sentPassThisRunner) {
+              await new Promise((resolve) => setTimeout(resolve, 2500));
+            }
+            if (!stopRequested) {
+              try {
+                await sendRunnerViaCloudApi(r, null, colTpl);
+                sent += 1;
+                logEl.innerHTML = `<div style="color:var(--green);">✓ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) [${colTpl}]</div>` + logEl.innerHTML;
+              } catch (err) {
+                failed += 1;
+                logEl.innerHTML = `<div style="color:var(--red);">✕ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) [${colTpl}]: ${app().esc(err.message)}</div>` + logEl.innerHTML;
+                if (isQuotaOrRateLimitError(err)) {
+                  quotaStopped = true;
+                  quotaReason = err.message;
+                }
               }
             }
           }
@@ -1302,7 +1309,7 @@
           break;
         }
         if (i < targets.length - 1 && !stopRequested) {
-          await new Promise((resolve) => setTimeout(resolve, 1500));
+          await new Promise((resolve) => setTimeout(resolve, 3000));
         }
       }
       startBtn.disabled = false;
