@@ -979,13 +979,18 @@
       renderDirectoryPage();
     }
     if (!res.ok || !data.ok) {
-      throw new Error(data.error || `API Error (${res.status})`);
+      const err = new Error(data.error || `API Error (${res.status})`);
+      err.metaCode = data.metaCode || null;
+      err.httpStatus = res.status;
+      throw err;
     }
     return data;
   }
 
   function hasTplSent(runner, tplName) {
-    if (runner.whatsappTemplates?.[tplName]?.status === "sent") return true;
+    const st = runner.whatsappTemplates?.[tplName]?.status;
+    if (st === "failed") return false;
+    if (st === "sent") return true;
     return (runner.whatsappAttempts || []).some(
       (a) => a.method === "cloud_api" && (a.template || "runner_pass_2026") === tplName
     );
@@ -1001,6 +1006,76 @@
       if (sentRecent) count += 1;
     });
     return count;
+  }
+
+  function get24hQuotaResetInfo(runners) {
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const cutoff = now - dayMs;
+    let earliestMs = Infinity;
+    (runners || []).forEach((r) => {
+      (r.whatsappAttempts || []).forEach((a) => {
+        if (a.method !== "cloud_api") return;
+        const ts = Date.parse(a.at || "");
+        if (Number.isFinite(ts) && ts >= cutoff && ts < earliestMs) {
+          earliestMs = ts;
+        }
+      });
+    });
+    if (!Number.isFinite(earliestMs)) {
+      return { hasActiveWindow: false, resetAtText: "Now", countdownText: "Available now" };
+    }
+    const resetMs = earliestMs + dayMs;
+    const diffMs = Math.max(0, resetMs - now);
+    const hrs = Math.floor(diffMs / 3600000);
+    const mins = Math.ceil((diffMs % 3600000) / 60000);
+    const resetDate = new Date(resetMs);
+    const resetAtText = resetDate.toLocaleString("en-IN", {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+    const countdownText = diffMs <= 0 ? "Available now" : `in ${hrs}h ${mins}m`;
+    return { hasActiveWindow: true, resetMs, resetAtText, countdownText };
+  }
+
+  function isQuotaOrRateLimitError(err) {
+    const code = Number(err?.metaCode);
+    if ([4, 17, 32, 613, 130429, 131048, 131056].includes(code)) return true;
+    if (Number(err?.httpStatus) === 429) return true;
+    const msg = String(err?.message || "");
+    return /rate\s*limit|spam|quota|too many|limit\s*reached/i.test(msg);
+  }
+
+  function showQuotaExhaustedPopup(resetInfo, detailText = "") {
+    document.getElementById("waQuotaPopupOverlay")?.remove();
+    const overlay = document.createElement("div");
+    overlay.id = "waQuotaPopupOverlay";
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;";
+    const timeLine = resetInfo?.hasActiveWindow
+      ? `<strong>${app().esc(resetInfo.resetAtText)}</strong> (${app().esc(resetInfo.countdownText)})`
+      : "<strong>Later today (when 24h window clears)</strong>";
+    overlay.innerHTML = `
+      <div style="background:#fff;border-radius:12px;max-width:380px;width:100%;padding:18px 20px;box-shadow:0 20px 40px rgba(0,0,0,0.25);border:1px solid #fed7aa;">
+        <div style="font-size:1rem;font-weight:700;color:#c2410c;margin-bottom:8px;">⏳ Quota / Rate Limit Exhausted</div>
+        <p style="font-size:0.88rem;color:#334155;margin:0 0 10px;">ഇന്നത്തെ WhatsApp API quota / limit തീർന്നു. Batch സുരക്ഷിതമായി നിർത്തിയിട്ടുണ്ട്.</p>
+        <div style="background:#fff7ed;border:1px solid #fdba74;border-radius:8px;padding:10px 12px;font-size:0.85rem;color:#9a3412;margin-bottom:10px;">
+          അടുത്തത് അയക്കാൻ തുടങ്ങാവുന്ന സമയം:<br/>${timeLine}
+        </div>
+        ${detailText ? `<div style="font-size:0.78rem;color:#64748b;margin-bottom:12px;">Reason: ${app().esc(detailText)}</div>` : ""}
+        <div style="text-align:right;">
+          <button type="button" class="btn btn-orange btn-sm" id="btnCloseQuotaPopup">OK</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    document.getElementById("btnCloseQuotaPopup").onclick = () => overlay.remove();
+    overlay.onclick = (ev) => {
+      if (ev.target === overlay) overlay.remove();
+    };
   }
 
   async function openCloudWaBatchModal() {
@@ -1022,10 +1097,17 @@
     const allAssigned = (raceState?.runners || []).filter((r) => r.bibNumber);
     const sentLast24h = get24hUniqueCloudApiCount(allAssigned);
     const remainingDailyQuota = Math.max(0, 250 - sentLast24h);
+    const initialResetInfo = get24hQuotaResetInfo(allAssigned);
 
-    const pendingPass = allAssigned.filter((r) => !hasTplSent(r, passTpl) || r.needsResend);
-    const pendingCol = allAssigned.filter((r) => !hasTplSent(r, colTpl));
-    const pendingEither = allAssigned.filter((r) => !hasTplSent(r, passTpl) || !hasTplSent(r, colTpl) || r.needsResend);
+    const isSunriseTeam = (r) => String(r.team || "").toLowerCase().includes("sunrise");
+    const prioritizeNonSunrise = (list) => [
+      ...list.filter((r) => !isSunriseTeam(r)),
+      ...list.filter((r) => isSunriseTeam(r)),
+    ];
+
+    const pendingPass = prioritizeNonSunrise(allAssigned.filter((r) => !hasTplSent(r, passTpl) || r.needsResend));
+    const pendingCol = prioritizeNonSunrise(allAssigned.filter((r) => !hasTplSent(r, colTpl)));
+    const pendingEither = prioritizeNonSunrise(allAssigned.filter((r) => !hasTplSent(r, passTpl) || !hasTplSent(r, colTpl) || r.needsResend));
 
     let bibColApproved = false;
 
@@ -1043,6 +1125,7 @@
           </span>
         </div>
         <div class="list-row"><span>24h Daily Limit Used</span><strong>${sentLast24h} / 250 unique runners</strong></div>
+        ${remainingDailyQuota === 0 && initialResetInfo.hasActiveWindow ? `<div class="list-row" style="color:#c2410c;"><span>Next Quota Window</span><strong>${app().esc(initialResetInfo.resetAtText)} (${app().esc(initialResetInfo.countdownText)})</strong></div>` : ""}
         <div class="list-row"><span>Pending for Selected Mode</span><strong id="waTargetTotal">${pendingEither.length}</strong></div>
       </div>
       <div class="field">
@@ -1152,6 +1235,8 @@
 
       let sent = 0;
       let failed = 0;
+      let quotaStopped = false;
+      let quotaReason = "";
       for (let i = 0; i < targets.length; i++) {
         if (stopRequested) {
           logEl.innerHTML = `<div>Stopped by user after ${i} runner(s).</div>` + logEl.innerHTML;
@@ -1169,10 +1254,14 @@
               runnerOk = false;
               failed += 1;
               logEl.innerHTML = `<div style="color:var(--red);">✕ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) [${passTpl}]: ${app().esc(err.message)}</div>` + logEl.innerHTML;
+              if (isQuotaOrRateLimitError(err)) {
+                quotaStopped = true;
+                quotaReason = err.message;
+              }
             }
           }
         }
-        if (runnerOk && (mode === "collection" || (mode === "both" && bibColApproved))) {
+        if (!quotaStopped && runnerOk && (mode === "collection" || (mode === "both" && bibColApproved))) {
           if (!hasTplSent(r, colTpl)) {
             try {
               await sendRunnerViaCloudApi(r, null, colTpl);
@@ -1181,12 +1270,20 @@
             } catch (err) {
               failed += 1;
               logEl.innerHTML = `<div style="color:var(--red);">✕ BIB ${app().esc(r.bibNumber)} (${app().esc(r.name)}) [${colTpl}]: ${app().esc(err.message)}</div>` + logEl.innerHTML;
+              if (isQuotaOrRateLimitError(err)) {
+                quotaStopped = true;
+                quotaReason = err.message;
+              }
             }
           }
         }
         document.getElementById("waProgSent").textContent = String(sent);
         document.getElementById("waProgFail").textContent = String(failed);
         document.getElementById("waProgRem").textContent = String(targets.length - (i + 1));
+        if (quotaStopped) {
+          logEl.innerHTML = `<div style="color:#c2410c;font-weight:600;">⏳ Quota / Rate limit reached. Stopping batch.</div>` + logEl.innerHTML;
+          break;
+        }
         if (i < targets.length - 1 && !stopRequested) {
           await new Promise((resolve) => setTimeout(resolve, 1500));
         }
@@ -1194,6 +1291,11 @@
       startBtn.disabled = false;
       startBtn.textContent = "Done";
       cancelBtn.textContent = "Close";
+      const postResetInfo = get24hQuotaResetInfo(raceState?.runners || []);
+      const postRemaining = Math.max(0, 250 - get24hUniqueCloudApiCount((raceState?.runners || []).filter((x) => x.bibNumber)));
+      if (quotaStopped || (postRemaining === 0 && activeList.length > targets.length)) {
+        showQuotaExhaustedPopup(postResetInfo, quotaReason || "24h daily limit reached.");
+      }
       app().showToast(`Batch finished: ${sent} sent, ${failed} failed`);
     });
 
