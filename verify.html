@@ -102,6 +102,9 @@
 
           function renderKit() {
             grid.innerHTML = items.map(([k, lbl]) => {
+              if (k === "medal" && dist[k]?.status === "na") {
+                return `<button type="button" class="kit-btn" disabled style="background:#fef2f2;border-color:#fecaca;color:#dc2626;cursor:not-allowed;">✕ No Medal</button>`;
+              }
               const done = dist[k]?.status === "done";
               return `<button type="button" class="kit-btn ${done ? "done" : ""}" data-k="${k}">${done ? "✓ " : ""}${lbl}</button>`;
             }).join("");

@@ -226,7 +226,14 @@
       .join("");
   }
 
+  function isNoMedal(runner) {
+    return Boolean(runner?.noMedal) || runner?.distribution?.medal?.status === "na";
+  }
+
   function renderCheckCell(runner, itemKey, disabled = false) {
+    if (itemKey === "medal" && isNoMedal(runner)) {
+      return `<span title="No Medal" aria-label="No Medal" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:#fee2e2;color:#dc2626;font-weight:700;font-size:0.8rem;cursor:not-allowed;border:1px solid #fecaca;">✕</span>`;
+    }
     const st = runner.distribution?.[itemKey]?.status || "pending";
     const checked = st === "done";
     return `<input type="checkbox" class="dist-check" data-dist-check="${runner.id}" data-dist-item="${itemKey}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${itemKey}" />`;
@@ -270,6 +277,7 @@
             <td><span class="bib-badge ${r.bibNumber ? `assigned ${catCfg.colorClass}` : ""}">${app().esc(r.bibNumber || "—")}</span></td>
             <td>
               ${!isVolunteer() ? `<button type="button" class="runner-link-btn" data-edit-race-runner="${r.id}">${app().esc(r.name)}</button>` : `<strong>${app().esc(r.name)}</strong>`}
+              ${isNoMedal(r) ? `<span class="pill pill-red" style="margin-left:4px;">No Medal</span>` : ""}
               ${r.needsResend ? `<span class="pill pill-red" style="margin-left:4px;">Resend</span>` : ""}
               ${delivBadge}
               ${flagText ? `<div class="muted" style="color:var(--red);font-size:0.7rem;">⚠ ${app().esc(flagText)}</div>` : ""}
@@ -326,12 +334,21 @@
             <div>
               <span class="bib-badge ${r.bibNumber ? `assigned ${catCfg.colorClass}` : ""}">${app().esc(r.bibNumber || "—")}</span>
               <strong style="margin-left:6px;">${app().esc(r.name)}</strong>
+              ${isNoMedal(r) ? `<span class="pill pill-red" style="margin-left:4px;">No Medal</span>` : ""}
               <div class="muted" style="margin-top:4px;"><span class="cat-pill ${catCfg.colorClass}">${app().esc(r.category)}</span> • Jersey: <strong>${r.jerseySize || "Unmapped"}</strong></div>
             </div>
             ${isAdmin() ? `<div style="display:flex;gap:4px;"><button type="button" class="btn btn-orange btn-sm" data-pass-runner="${r.id}" ${!r.bibNumber ? "disabled" : ""}>Pass</button><button type="button" class="btn btn-outline btn-sm" data-wa-runner="${r.id}">WA</button><button type="button" class="btn btn-outline btn-sm" data-edit-race-runner="${r.id}">Edit</button></div>` : ""}
           </div>
           <div class="mobile-kit-grid">
             ${KIT_LABELS.map(([k, lbl]) => {
+              if (k === "medal" && isNoMedal(r)) {
+                return `
+                <div class="mobile-check-tile" style="background:#fef2f2;border-color:#fecaca;color:#dc2626;cursor:not-allowed;" title="No Medal">
+                  <span style="font-weight:700;">✕</span>
+                  <span>No Medal</span>
+                </div>
+              `;
+              }
               const done = r.distribution?.[k]?.status === "done";
               return `
                 <label class="mobile-check-tile ${done ? "done" : ""}">

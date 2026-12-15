@@ -172,6 +172,9 @@ module.exports = async (req, res) => {
       if (!allowed.includes(itemKey)) {
         return res.status(403).json({ ok: false, error: `Not authorized to update distribution item: ${itemKey}` });
       }
+      if (itemKey === "medal" && (runner.noMedal || runner.distribution?.medal?.status === "na")) {
+        return res.status(403).json({ ok: false, error: "Medal is permanently disabled (No Medal) for this runner." });
+      }
       const nextStatus = String(body.status || "").trim();
       if (!["pending", "done", "na"].includes(nextStatus)) {
         return res.status(400).json({ ok: false, error: "Invalid distribution status" });
