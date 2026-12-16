@@ -8,10 +8,14 @@
   const WINNER_CATEGORIES = [
     "10 KM - Open Run",
     "5 KM - Men",
-    "5 KM - Women",
-    "Kids - 5 KM",
+    "5 KM - Women & Kids",
     "Veterans 45+",
   ];
+
+  function getWinnerGroup(category) {
+    if (category === "5 KM - Women" || category === "Kids - 5 KM") return "5 KM - Women & Kids";
+    return category || "Uncategorized";
+  }
 
   let trackRev = 0;
   let trackMeta = { starts: { "10km": null, "5km": null } };
@@ -115,10 +119,10 @@
     runners.forEach((r) => {
       const rec = trackMap[r.id];
       if (!rec?.finish?.done) return;
-      const cat = r.category || "Uncategorized";
+      const cat = getWinnerGroup(r.category);
       if (!byCat[cat]) byCat[cat] = [];
       const finishTs = Date.parse(rec.finish.at || rec.finish.clientAt || "") || 0;
-      const startIso = getGroupStartIso(cat);
+      const startIso = getGroupStartIso(r.category);
       const startTs = startIso ? Date.parse(startIso) : NaN;
       const elapsedMs = Number.isFinite(startTs) && finishTs >= startTs ? finishTs - startTs : finishTs;
       byCat[cat].push({
