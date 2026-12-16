@@ -517,6 +517,8 @@ html, body {
 .layout.tracker-mode .admin-or-volunteer,
 .layout.viewer-mode .race-staff-only,
 .layout.tracker-mode .race-staff-only { display: none !important; }
+.layout.volunteer-mode .admin-or-tracker,
+.layout.viewer-mode .admin-or-tracker { display: none !important; }
 
 .nav-group-label {
   font-size: 0.68rem;

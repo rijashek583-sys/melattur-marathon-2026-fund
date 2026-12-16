@@ -40,7 +40,7 @@
 
         <div class="nav-group-label">Race Management</div>
         <button type="button" class="nav-item volunteer-dir-only" data-section="race-directory"><span class="nav-dot"></span><span>Runner Directory</span><span class="nav-badge" id="navBadgeRunners"></span></button>
-        <button type="button" class="nav-item" data-section="race-tracking"><span class="nav-dot"></span><span>Live Race Tracking</span><span class="nav-badge" id="navBadgeTracking"></span></button>
+        <button type="button" class="nav-item admin-or-tracker" data-section="race-tracking"><span class="nav-dot"></span><span>Live Race Tracking</span><span class="nav-badge" id="navBadgeTracking"></span></button>
       </nav>
 
       <div class="sidebar-footer">
@@ -518,6 +518,7 @@
             <div class="toolbar" style="margin-top:8px;gap:6px;">
               <input type="search" id="trackSearch" class="input" placeholder="Search BIB, name, team..." />
               <select id="trackCatFilter" class="select"><option value="all">All Categories</option></select>
+              <select id="trackTeamFilter" class="select"><option value="all">All Teams</option></select>
               <select id="trackStatusFilter" class="select">
                 <option value="all">All</option>
                 <option value="uturn-pending">Pending U-Turn</option>

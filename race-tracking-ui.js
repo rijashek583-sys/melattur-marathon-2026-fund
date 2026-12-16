@@ -386,6 +386,7 @@
     const runners = getRunners();
     const q = String(document.getElementById("trackSearch")?.value || "").trim().toLowerCase();
     const cat = document.getElementById("trackCatFilter")?.value || "all";
+    const team = document.getElementById("trackTeamFilter")?.value || "all";
     const st = document.getElementById("trackStatusFilter")?.value || "all";
 
     return runners.filter((r) => {
@@ -393,6 +394,7 @@
       const uDone = Boolean(rec.uturn?.done);
       const fDone = Boolean(rec.finish?.done);
       if (cat !== "all" && r.category !== cat) return false;
+      if (team !== "all" && (r.team || "") !== team) return false;
       if (st === "uturn-pending" && uDone) return false;
       if (st === "uturn-done" && !uDone) return false;
       if (st === "finish-pending" && fDone) return false;
@@ -430,6 +432,11 @@
     if (catSel && catSel.options.length <= 1 && runners.length > 0) {
       const cats = [...new Set(runners.map((r) => r.category).filter(Boolean))];
       catSel.innerHTML = `<option value="all">All Categories</option>` + cats.map((c) => `<option value="${app().esc(c)}">${app().esc(c)}</option>`).join("");
+    }
+    const teamSel = document.getElementById("trackTeamFilter");
+    if (teamSel && teamSel.options.length <= 1 && runners.length > 0) {
+      const teams = [...new Set(runners.map((r) => r.team).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      teamSel.innerHTML = `<option value="all">All Teams</option>` + teams.map((t) => `<option value="${app().esc(t)}">${app().esc(t)}</option>`).join("");
     }
 
     renderQuickLookup();
@@ -616,6 +623,7 @@
     document.getElementById("trackQuickBib")?.addEventListener("input", renderQuickLookup);
     document.getElementById("trackSearch")?.addEventListener("input", () => { trackPage = 1; renderTrackingSection(); });
     document.getElementById("trackCatFilter")?.addEventListener("change", () => { trackPage = 1; renderTrackingSection(); });
+    document.getElementById("trackTeamFilter")?.addEventListener("change", () => { trackPage = 1; renderTrackingSection(); });
     document.getElementById("trackStatusFilter")?.addEventListener("change", () => { trackPage = 1; renderTrackingSection(); });
     document.getElementById("btnTrackExport")?.addEventListener("click", exportTrackingCsv);
     document.getElementById("btnTrackRefresh")?.addEventListener("click", () => fetchTrackState(true));
