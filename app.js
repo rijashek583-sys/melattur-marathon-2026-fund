@@ -130,6 +130,7 @@
       headerSyncPill.textContent = "Synced";
       switchSection("race-directory");
       if (window.MarathonRaceUI) await window.MarathonRaceUI.load();
+      if (window.MarathonTrackUI) await window.MarathonTrackUI.load();
       return;
     }
     headerSyncPill.textContent = "Loading...";
@@ -142,6 +143,7 @@
     headerSyncPill.textContent = "Synced";
     renderAll();
     if (window.MarathonRaceUI) await window.MarathonRaceUI.load();
+    if (window.MarathonTrackUI) await window.MarathonTrackUI.load();
   }
 
   function applyRoleUI() {
@@ -217,6 +219,7 @@
     reports: "Reports",
     settings: "Settings",
     "race-directory": "Runner Directory",
+    "race-tracking": "Live Race Tracking",
   };
 
   function switchSection(sec) {
@@ -230,6 +233,7 @@
     });
     sidebar.classList.remove("open");
     sidebarBackdrop.hidden = true;
+    if (window.MarathonTrackUI) window.MarathonTrackUI.onSectionChange(sec);
   }
 
   document.getElementById("sideNav").addEventListener("click", (e) => {

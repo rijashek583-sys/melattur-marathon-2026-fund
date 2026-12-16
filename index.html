@@ -40,6 +40,7 @@
 
         <div class="nav-group-label">Race Management</div>
         <button type="button" class="nav-item" data-section="race-directory"><span class="nav-dot"></span><span>Runner Directory</span><span class="nav-badge" id="navBadgeRunners"></span></button>
+        <button type="button" class="nav-item" data-section="race-tracking"><span class="nav-dot"></span><span>Live Race Tracking</span><span class="nav-badge" id="navBadgeTracking"></span></button>
       </nav>
 
       <div class="sidebar-footer">
@@ -455,6 +456,73 @@
 
           <div class="pagination-bar" id="dirPagination"></div>
         </section>
+
+        <!-- RACE MANAGEMENT: LIVE RACE TRACKING (U-TURN & FINISH) -->
+        <section class="section" id="sec-race-tracking">
+          <div class="card">
+            <div class="card-head" style="flex-wrap:wrap;gap:10px;">
+              <div>
+                <h3>Live Race Tracking (U-Turn &amp; Finish)</h3>
+                <span class="pill pill-green" id="trackSyncPill">● Live Sync (1.5s)</span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <select id="trackStationMode" class="select" aria-label="Station Mode">
+                  <option value="both">Station: U-Turn &amp; Finish</option>
+                  <option value="uturn">Station: U-Turn Point Only</option>
+                  <option value="finish">Station: Finish Line Only</option>
+                </select>
+                <button type="button" class="btn btn-outline btn-sm" id="btnTrackRefresh">Refresh</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnTrackExport">Export CSV</button>
+              </div>
+            </div>
+
+            <div class="compact-stats-row">
+              <div class="cstat"><span>Total Runners</span><strong id="trackStatTotal">0</strong></div>
+              <div class="cstat"><span>U-Turn Done</span><strong id="trackStatUturn">0</strong></div>
+              <div class="cstat done"><span>Finished</span><strong id="trackStatFinish">0</strong></div>
+              <div class="cstat pending"><span>Yet to Finish</span><strong id="trackStatPending">0</strong></div>
+            </div>
+
+            <!-- Quick BIB Keypad / QR Scanner -->
+            <div style="margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:#F8FAFC;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input type="text" inputmode="numeric" id="trackQuickBib" class="input" placeholder="Quick BIB # (e.g. 1024)..." style="max-width:220px;font-weight:700;font-size:1rem;" autocomplete="off" />
+                <button type="button" class="btn btn-outline" id="btnTrackScanQr">Scan QR</button>
+              </div>
+              <div id="trackQuickPreview" style="margin-top:10px;"></div>
+            </div>
+
+            <div class="toolbar" style="margin-top:12px;">
+              <input type="search" id="trackSearch" class="input" placeholder="Search BIB, name, team, or phone..." />
+              <select id="trackCatFilter" class="select"><option value="all">All Categories</option></select>
+              <select id="trackStatusFilter" class="select">
+                <option value="all">All Statuses</option>
+                <option value="uturn-pending">Pending U-Turn</option>
+                <option value="uturn-done">U-Turn Done</option>
+                <option value="finish-pending">Yet to Finish</option>
+                <option value="finished">Finished</option>
+              </select>
+            </div>
+
+            <div class="table-wrap desktop-only" style="margin-top:10px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>BIB</th>
+                    <th>Runner</th>
+                    <th>Category</th>
+                    <th>U-Turn</th>
+                    <th>Finish</th>
+                  </tr>
+                </thead>
+                <tbody id="trackTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="mobile-only list-stack" id="trackMobileList"></div>
+          <div class="pagination-bar" id="trackPagination"></div>
+        </section>
       </main>
     </div>
   </div>
@@ -533,5 +601,6 @@
   <script src="lib/pass-card.js"></script>
   <script src="app.js"></script>
   <script src="race-ui.js"></script>
+  <script src="race-tracking-ui.js"></script>
 </body>
 </html>

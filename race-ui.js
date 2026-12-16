@@ -1537,5 +1537,5 @@
     }
   });
 
-  window.MarathonRaceUI = { load };
+  window.MarathonRaceUI = { load, getRunners: () => raceState?.runners || [] };
 })();
