@@ -136,6 +136,19 @@ module.exports = async (req, res) => {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
     const action = String(body.action || "mark").trim();
 
+    if (action === "reset_all") {
+      if (session.role !== "admin") {
+        return res.status(403).json({ ok: false, error: "Only admin can reset all tracking data" });
+      }
+      if (!db.hasRedis()) {
+        memoryTrackMap = {};
+      } else {
+        await db.redisCmd(["DEL", TRACK_KEY]);
+      }
+      const rev = await bumpRev();
+      return res.status(200).json({ ok: true, rev, meta: defaultMeta(), records: {} });
+    }
+
     if (action === "start_race" || action === "reset_race") {
       const group = String(body.group || "").trim();
       if (!["10km", "5km"].includes(group)) {

@@ -99,7 +99,7 @@
     const r10 = document.getElementById("btnReset10km");
     if (b10) {
       b10.disabled = Boolean(s10) || isViewer();
-      b10.textContent = s10 ? "Running" : "Start 10 KM";
+      b10.textContent = s10 ? "Running" : "Start";
     }
     if (r10) r10.hidden = !s10 || !isAdmin();
 
@@ -107,7 +107,7 @@
     const r5 = document.getElementById("btnReset5km");
     if (b5) {
       b5.disabled = Boolean(s5) || isViewer();
-      b5.textContent = s5 ? "Running" : "Start 5 KM";
+      b5.textContent = s5 ? "Running" : "Start";
     }
     if (r5) r5.hidden = !s5 || !isAdmin();
   }
@@ -254,6 +254,22 @@
       app().showToast(`↺ ${label} timer reset`);
     } catch (err) {
       app().showToast(err.message || "Could not reset timer");
+    }
+  }
+
+  async function handleFullReset() {
+    if (!isAdmin()) return;
+    if (!confirm("Full Reset: Clear BOTH timers (10 KM & 5 KM) and ALL U-Turn / Finish records?")) return;
+    try {
+      const data = await sendTrackRequest({ action: "reset_all" });
+      trackMap = data.records || {};
+      trackMeta = data.meta || { starts: { "10km": null, "5km": null } };
+      pendingQueue = [];
+      saveQueue();
+      renderTrackingSection();
+      app().showToast("↺ Full race tracking reset to zero");
+    } catch (err) {
+      app().showToast(err.message || "Could not reset race tracking");
     }
   }
 
@@ -595,6 +611,7 @@
     document.getElementById("btnStart5km")?.addEventListener("click", () => handleRaceStart("5km"));
     document.getElementById("btnReset10km")?.addEventListener("click", () => handleRaceReset("10km"));
     document.getElementById("btnReset5km")?.addEventListener("click", () => handleRaceReset("5km"));
+    document.getElementById("btnResetAllTrack")?.addEventListener("click", handleFullReset);
 
     document.getElementById("trackQuickBib")?.addEventListener("input", renderQuickLookup);
     document.getElementById("trackSearch")?.addEventListener("input", () => { trackPage = 1; renderTrackingSection(); });

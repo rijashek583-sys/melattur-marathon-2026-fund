@@ -110,6 +110,18 @@ async function run() {
   assert.strictEqual(res._out.body.record.uturn, null);
   assert.strictEqual(res._out.body.record.finish.done, true);
 
+  // 12. Volunteer cannot reset_all (403), Admin can reset_all (200)
+  res = makeRes();
+  await trackHandler(makeReq("POST", "volunteer", { action: "reset_all" }), res);
+  assert.strictEqual(res._out.statusCode, 403);
+
+  res = makeRes();
+  await trackHandler(makeReq("POST", "admin", { action: "reset_all" }), res);
+  assert.strictEqual(res._out.statusCode, 200);
+  assert.deepStrictEqual(res._out.body.records, {});
+  assert.strictEqual(res._out.body.meta.starts["10km"], null);
+  assert.strictEqual(res._out.body.meta.starts["5km"], null);
+
   console.log("ALL LIVE RACE TRACKING TESTS PASSED!");
 }
 

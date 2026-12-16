@@ -459,73 +459,67 @@
 
         <!-- RACE MANAGEMENT: LIVE RACE TRACKING (U-TURN & FINISH) -->
         <section class="section" id="sec-race-tracking">
-          <div class="card">
-            <div class="card-head" style="flex-wrap:wrap;gap:10px;">
-              <div>
-                <h3>Live Race Tracking (U-Turn &amp; Finish)</h3>
-                <span class="pill pill-green" id="trackSyncPill">● Live Sync (1.5s)</span>
+          <div class="card" style="padding:12px 14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3 style="margin:0;font-size:1rem;">Live Tracking</h3>
+                <span class="pill pill-green" id="trackSyncPill" style="font-size:0.72rem;">● Live (1.5s)</span>
+                <span class="muted" style="font-size:0.8rem;">
+                  Total <strong id="trackStatTotal">0</strong> · U-Turn <strong id="trackStatUturn">0</strong> · Finish <strong id="trackStatFinish">0</strong>
+                </span>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                <select id="trackStationMode" class="select" aria-label="Station Mode">
-                  <option value="both">Station: U-Turn &amp; Finish</option>
-                  <option value="uturn">Station: U-Turn Point Only</option>
-                  <option value="finish">Station: Finish Line Only</option>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <select id="trackStationMode" class="select" aria-label="Station Mode" style="padding:4px 8px;font-size:0.8rem;">
+                  <option value="both">Both</option>
+                  <option value="uturn">U-Turn Only</option>
+                  <option value="finish">Finish Only</option>
                 </select>
-                <button type="button" class="btn btn-outline btn-sm" id="btnTrackRefresh">Refresh</button>
-                <button type="button" class="btn btn-outline btn-sm" id="btnTrackExport">Export CSV</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnTrackExport">CSV</button>
+                <button type="button" class="btn btn-outline btn-sm admin-only" id="btnResetAllTrack" style="color:var(--red);border-color:#fecaca;" title="Reset all timers & checkpoints">Full Reset</button>
               </div>
             </div>
 
-            <div class="compact-stats-row">
-              <div class="cstat"><span>Total Runners</span><strong id="trackStatTotal">0</strong></div>
-              <div class="cstat"><span>U-Turn Done</span><strong id="trackStatUturn">0</strong></div>
-              <div class="cstat done"><span>Finished</span><strong id="trackStatFinish">0</strong></div>
-              <div class="cstat pending"><span>Yet to Finish</span><strong id="trackStatPending">0</strong></div>
-            </div>
-
-            <!-- Live Stopwatches (10 KM & 5 KM Combined) -->
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px;">
-              <div style="padding:12px;border:1px solid var(--border);border-radius:10px;background:#EFF6FF;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <!-- Compact Stopwatches -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px;">
+              <div style="padding:8px 10px;border:1px solid #bfdbfe;border-radius:8px;background:#EFF6FF;display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div>
-                  <div style="font-size:0.78rem;font-weight:700;color:#1D4ED8;">10 KM — Open Run</div>
-                  <div id="trackTimer10km" style="font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums;color:#0F172A;">00:00:00</div>
+                  <div style="font-size:0.72rem;font-weight:700;color:#1D4ED8;">10 KM</div>
+                  <div id="trackTimer10km" style="font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;color:#0F172A;line-height:1.1;">00:00:00</div>
                 </div>
-                <div style="display:flex;gap:6px;align-items:center;">
-                  <button type="button" class="btn btn-primary btn-sm" id="btnStart10km">Start 10 KM</button>
+                <div style="display:flex;gap:4px;align-items:center;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnStart10km">Start</button>
                   <button type="button" class="btn btn-ghost btn-sm admin-only" id="btnReset10km" title="Reset 10 KM Timer" hidden>↺</button>
                 </div>
               </div>
-              <div style="padding:12px;border:1px solid var(--border);border-radius:10px;background:#FFF7ED;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <div style="padding:8px 10px;border:1px solid #fed7aa;border-radius:8px;background:#FFF7ED;display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div>
-                  <div style="font-size:0.78rem;font-weight:700;color:#C2410C;">5 KM — Men, Women, Kids, Veterans</div>
-                  <div id="trackTimer5km" style="font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums;color:#0F172A;">00:00:00</div>
+                  <div style="font-size:0.72rem;font-weight:700;color:#C2410C;">5 KM (Men · Women &amp; Kids · Vet)</div>
+                  <div id="trackTimer5km" style="font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;color:#0F172A;line-height:1.1;">00:00:00</div>
                 </div>
-                <div style="display:flex;gap:6px;align-items:center;">
-                  <button type="button" class="btn btn-orange btn-sm" id="btnStart5km">Start 5 KM</button>
+                <div style="display:flex;gap:4px;align-items:center;">
+                  <button type="button" class="btn btn-orange btn-sm" id="btnStart5km">Start</button>
                   <button type="button" class="btn btn-ghost btn-sm admin-only" id="btnReset5km" title="Reset 5 KM Timer" hidden>↺</button>
                 </div>
               </div>
             </div>
 
-            <!-- Automatic Category Winners (1st, 2nd, 3rd) -->
-            <div style="margin-top:12px;">
-              <div style="font-size:0.85rem;font-weight:700;margin-bottom:6px;color:#0F172A;">🏆 Live Category Winners (1st, 2nd, 3rd)</div>
-              <div id="trackWinnersGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;"></div>
-            </div>
+            <!-- Collapsible Compact Category Winners -->
+            <details style="margin-top:8px;">
+              <summary style="cursor:pointer;font-size:0.82rem;font-weight:700;color:#0F172A;user-select:none;">🏆 Winners (1st, 2nd, 3rd)</summary>
+              <div id="trackWinnersGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:6px;margin-top:6px;"></div>
+            </details>
 
             <!-- Quick BIB Keypad -->
-            <div style="margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:#F8FAFC;">
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                <input type="text" inputmode="numeric" id="trackQuickBib" class="input" placeholder="Quick BIB # (e.g. 1024)..." style="max-width:240px;font-weight:700;font-size:1rem;" autocomplete="off" />
-              </div>
-              <div id="trackQuickPreview" style="margin-top:10px;"></div>
+            <div style="margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#F8FAFC;">
+              <input type="text" inputmode="numeric" id="trackQuickBib" class="input" placeholder="Quick BIB # (e.g. 1024)..." style="max-width:220px;font-weight:700;font-size:0.95rem;padding:6px 10px;" autocomplete="off" />
+              <div id="trackQuickPreview" style="margin-top:6px;"></div>
             </div>
 
-            <div class="toolbar" style="margin-top:12px;">
-              <input type="search" id="trackSearch" class="input" placeholder="Search BIB, name, team, or phone..." />
+            <div class="toolbar" style="margin-top:8px;gap:6px;">
+              <input type="search" id="trackSearch" class="input" placeholder="Search BIB, name, team..." />
               <select id="trackCatFilter" class="select"><option value="all">All Categories</option></select>
               <select id="trackStatusFilter" class="select">
-                <option value="all">All Statuses</option>
+                <option value="all">All</option>
                 <option value="uturn-pending">Pending U-Turn</option>
                 <option value="uturn-done">U-Turn Done</option>
                 <option value="finish-pending">Yet to Finish</option>
@@ -533,7 +527,7 @@
               </select>
             </div>
 
-            <div class="table-wrap desktop-only" style="margin-top:10px;">
+            <div class="table-wrap desktop-only" style="margin-top:8px;">
               <table>
                 <thead>
                   <tr>
