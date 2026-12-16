@@ -66,6 +66,13 @@ module.exports = async (req, res) => {
     if (matched.error) {
       return res.status(500).json({ ok: false, error: matched.error });
     }
+    const expectedRole = String(body.expectedRole || "").trim();
+    if (expectedRole && matched.role !== expectedRole) {
+      return res.status(401).json({
+        ok: false,
+        error: `This passcode does not match the selected role (${expectedRole}).`,
+      });
+    }
 
     await clearRateLimit(ip, db);
     const token = signToken({ role: matched.role, name: matched.name });

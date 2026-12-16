@@ -593,8 +593,14 @@
     <div class="auth-card">
       <div class="brand-mark" style="margin:0 auto 12px;">MM26</div>
       <h2>Melattur Marathon 2026</h2>
-      <p class="muted" style="margin-bottom:16px;">Sign in with Admin or Read-Only Viewer passcode</p>
+      <p class="muted" style="margin-bottom:14px;">Select your role and enter passcode</p>
       <form id="authForm" class="auth-form">
+        <select id="authRoleSelect" class="select" aria-label="Select Role" style="width:100%;">
+          <option value="admin">Admin (Full Access)</option>
+          <option value="volunteer">Volunteer (Runner Directory)</option>
+          <option value="tracker">Race Tracker (Live Tracking Only)</option>
+          <option value="viewer">Viewer (Read-Only)</option>
+        </select>
         <input type="password" id="authInput" class="input" placeholder="Enter passcode" autocomplete="current-password" required />
         <div class="auth-error" id="authError"></div>
         <button type="submit" class="btn btn-primary" id="authSubmitBtn" style="width:100%;">Sign In</button>

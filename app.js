@@ -25,6 +25,7 @@
 
   const authOverlay = document.getElementById("authOverlay");
   const authForm = document.getElementById("authForm");
+  const authRoleSelect = document.getElementById("authRoleSelect");
   const authInput = document.getElementById("authInput");
   const authError = document.getElementById("authError");
   const authSubmitBtn = document.getElementById("authSubmitBtn");
@@ -190,7 +191,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ credential: cred }),
+        body: JSON.stringify({ credential: cred, expectedRole: authRoleSelect?.value || "" }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
