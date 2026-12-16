@@ -1,14 +1,23 @@
-// Live Race Tracking UI (U-Turn & Finish Checkpoints)
+// Live Race Tracking UI (Stopwatches, U-Turn & Finish Checkpoints, Auto Category Winners)
 // Multi-phone real-time sync via lightweight revision polling (/api/track?sinceRev=...)
 (function () {
   const TRACK_POLL_MS = 1500;
   const PAGE_SIZE = 50;
   const QUEUE_KEY = "mm26_track_queue_v1";
   const STATION_KEY = "mm26_track_station_v1";
+  const WINNER_CATEGORIES = [
+    "10 KM - Open Run",
+    "5 KM - Men",
+    "5 KM - Women",
+    "Kids - 5 KM",
+    "Veterans 45+",
+  ];
 
   let trackRev = 0;
+  let trackMeta = { starts: { "10km": null, "5km": null } };
   let trackMap = {};
   let pollTimer = null;
+  let clockTimer = null;
   let sectionActive = false;
   let trackPage = 1;
   let stationMode = localStorage.getItem(STATION_KEY) || "both";
@@ -22,6 +31,7 @@
   function app() { return window.MarathonApp; }
   function raceUi() { return window.MarathonRaceUI; }
   function isViewer() { return app()?.getRole() === "viewer"; }
+  function isAdmin() { return app()?.getRole() === "admin"; }
 
   function saveQueue() {
     try { localStorage.setItem(QUEUE_KEY, JSON.stringify(pendingQueue)); } catch {}
@@ -32,6 +42,31 @@
     return (raceUi()?.getRunners?.() || []).filter((r) => r.bibNumber);
   }
 
+  function getRaceGroup(category) {
+    return String(category || "").includes("10") ? "10km" : "5km";
+  }
+
+  function getGroupStartIso(category) {
+    const g = getRaceGroup(category);
+    return trackMeta?.starts?.[g] || null;
+  }
+
+  function formatDurationMs(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    return [hrs, mins, secs].map((n) => String(n).padStart(2, "0")).join(":");
+  }
+
+  function formatElapsed(startIso, eventIso) {
+    if (!startIso || !eventIso) return "";
+    const s = Date.parse(startIso);
+    const e = Date.parse(eventIso);
+    if (!Number.isFinite(s) || !Number.isFinite(e) || e < s) return "";
+    return formatDurationMs(e - s);
+  }
+
   function fmtTime(iso) {
     if (!iso) return "";
     const d = new Date(iso);
@@ -39,22 +74,93 @@
     return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
   }
 
-  function computeCategoryFinishRanks() {
+  function fmtPointTime(runner, pointObj) {
+    if (!pointObj?.done) return "";
+    const startIso = getGroupStartIso(runner?.category);
+    const elapsed = formatElapsed(startIso, pointObj.at || pointObj.clientAt);
+    return elapsed || fmtTime(pointObj.at);
+  }
+
+  function updateStopwatchDisplay() {
+    const now = Date.now();
+    const s10 = trackMeta?.starts?.["10km"];
+    const s5 = trackMeta?.starts?.["5km"];
+
+    const el10 = document.getElementById("trackTimer10km");
+    const el5 = document.getElementById("trackTimer5km");
+    if (el10) el10.textContent = s10 ? formatDurationMs(now - Date.parse(s10)) : "00:00:00";
+    if (el5) el5.textContent = s5 ? formatDurationMs(now - Date.parse(s5)) : "00:00:00";
+
+    const b10 = document.getElementById("btnStart10km");
+    const r10 = document.getElementById("btnReset10km");
+    if (b10) {
+      b10.disabled = Boolean(s10) || isViewer();
+      b10.textContent = s10 ? "Running" : "Start 10 KM";
+    }
+    if (r10) r10.hidden = !s10 || !isAdmin();
+
+    const b5 = document.getElementById("btnStart5km");
+    const r5 = document.getElementById("btnReset5km");
+    if (b5) {
+      b5.disabled = Boolean(s5) || isViewer();
+      b5.textContent = s5 ? "Running" : "Start 5 KM";
+    }
+    if (r5) r5.hidden = !s5 || !isAdmin();
+  }
+
+  function computeCategoryStandings() {
     const byCat = {};
+    WINNER_CATEGORIES.forEach((c) => { byCat[c] = []; });
     const runners = getRunners();
     runners.forEach((r) => {
       const rec = trackMap[r.id];
       if (!rec?.finish?.done) return;
       const cat = r.category || "Uncategorized";
       if (!byCat[cat]) byCat[cat] = [];
-      byCat[cat].push({ id: r.id, ts: Date.parse(rec.finish.at || rec.finish.clientAt || "") || 0 });
+      const finishTs = Date.parse(rec.finish.at || rec.finish.clientAt || "") || 0;
+      const startIso = getGroupStartIso(cat);
+      const startTs = startIso ? Date.parse(startIso) : NaN;
+      const elapsedMs = Number.isFinite(startTs) && finishTs >= startTs ? finishTs - startTs : finishTs;
+      byCat[cat].push({
+        runner: r,
+        rec,
+        sortKey: elapsedMs,
+        timeLabel: fmtPointTime(r, rec.finish),
+      });
     });
     const ranks = {};
-    Object.values(byCat).forEach((arr) => {
-      arr.sort((a, b) => a.ts - b.ts);
-      arr.forEach((item, idx) => { ranks[item.id] = idx + 1; });
+    Object.keys(byCat).forEach((cat) => {
+      byCat[cat].sort((a, b) => a.sortKey - b.sortKey);
+      byCat[cat].forEach((item, idx) => { ranks[item.runner.id] = idx + 1; });
     });
-    return ranks;
+    return { byCat, ranks };
+  }
+
+  function renderWinnersPanel(byCat) {
+    const grid = document.getElementById("trackWinnersGrid");
+    if (!grid) return;
+    const medals = ["🥇 1st", "🥈 2nd", "🥉 3rd"];
+    grid.innerHTML = WINNER_CATEGORIES.map((cat) => {
+      const top3 = (byCat[cat] || []).slice(0, 3);
+      const rows = medals.map((mLabel, i) => {
+        const w = top3[i];
+        if (!w) {
+          return `<div style="display:flex;justify-content:space-between;font-size:0.78rem;color:#94A3B8;"><span>${mLabel}</span><span>—</span></div>`;
+        }
+        return `
+          <div style="display:flex;justify-content:space-between;gap:6px;font-size:0.78rem;align-items:center;">
+            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong>${mLabel}</strong> #${app().esc(w.runner.bibNumber)} ${app().esc(w.runner.name)}</span>
+            <strong style="font-variant-numeric:tabular-nums;color:#0F172A;white-space:nowrap;">${app().esc(w.timeLabel)}</strong>
+          </div>
+        `;
+      }).join("");
+      return `
+        <div style="padding:10px;border:1px solid var(--border);border-radius:8px;background:#FFFFFF;">
+          <div style="font-size:0.8rem;font-weight:700;color:#0F172A;margin-bottom:6px;border-bottom:1px solid #F1F5F9;padding-bottom:4px;">${app().esc(cat)}</div>
+          <div style="display:flex;flex-direction:column;gap:4px;">${rows}</div>
+        </div>
+      `;
+    }).join("");
   }
 
   function updateSyncPill(stateText) {
@@ -82,8 +188,9 @@
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || "Track sync failed");
       trackRev = data.rev || trackRev;
-      if (!data.unchanged && data.records) {
-        trackMap = data.records;
+      if (!data.unchanged) {
+        if (data.meta) trackMeta = data.meta;
+        if (data.records) trackMap = data.records;
         renderTrackingSection();
       }
       updateSyncPill();
@@ -105,19 +212,45 @@
       body: JSON.stringify(payload),
     });
     const data = await res.json().catch(() => ({}));
-    if (res.status === 409 && data.duplicate && data.record) {
-      trackMap[payload.runnerId] = data.record;
+    if (res.status === 409 && data.duplicate) {
+      if (data.record && payload.runnerId) trackMap[payload.runnerId] = data.record;
+      if (data.meta) trackMeta = data.meta;
       if (data.rev) trackRev = data.rev;
       renderTrackingSection();
-      throw Object.assign(new Error(data.error || "Already marked by another volunteer"), { duplicate: true });
+      throw Object.assign(new Error(data.error || "Already updated by another volunteer"), { duplicate: true });
     }
     if (!res.ok || !data.ok) {
       throw new Error(data.error || `HTTP ${res.status}`);
     }
-    if (data.record) trackMap[payload.runnerId] = data.record;
+    if (data.record && payload.runnerId) trackMap[payload.runnerId] = data.record;
+    if (data.meta) trackMeta = data.meta;
     if (data.rev) trackRev = data.rev;
     renderTrackingSection();
     return data;
+  }
+
+  async function handleRaceStart(group) {
+    if (isViewer()) return;
+    const label = group === "10km" ? "10 KM (Open Run)" : "5 KM (Men, Women, Kids, Veterans)";
+    if (!confirm(`Start live stopwatch for ${label} now?`)) return;
+    try {
+      await sendTrackRequest({ action: "start_race", group });
+      app().showToast(`⏱ ${label} started!`);
+    } catch (err) {
+      app().showToast(err.message || "Could not start race timer");
+    }
+  }
+
+  async function handleRaceReset(group) {
+    if (!isAdmin()) return;
+    const label = group === "10km" ? "10 KM" : "5 KM";
+    if (!confirm(`Reset ${label} stopwatch back to 00:00:00?`)) return;
+    try {
+      await sendTrackRequest({ action: "reset_race", group });
+      app().showToast(`↺ ${label} timer reset`);
+    } catch (err) {
+      app().showToast(err.message || "Could not reset timer");
+    }
   }
 
   async function flushOfflineQueue() {
@@ -203,8 +336,8 @@
             ${app().esc(runner.category || "—")}${runner.team ? ` • ${app().esc(runner.team)}` : ""}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:0.78rem;">
-            <span class="pill ${uDone ? "pill-green" : ""}">U-Turn: ${uDone ? `✓ ${fmtTime(rec.uturn.at)} (${app().esc(rec.uturn.by)})` : "Pending"}</span>
-            <span class="pill ${fDone ? "pill-green" : ""}">Finish: ${fDone ? `✓ ${fmtTime(rec.finish.at)} (${app().esc(rec.finish.by)})` : "Pending"}</span>
+            <span class="pill ${uDone ? "pill-green" : ""}">U-Turn: ${uDone ? `✓ ${fmtPointTime(runner, rec.uturn)} (${app().esc(rec.uturn.by)})` : "Pending"}</span>
+            <span class="pill ${fDone ? "pill-green" : ""}">Finish: ${fDone ? `✓ ${fmtPointTime(runner, rec.finish)} (${app().esc(rec.finish.by)})` : "Pending"}</span>
           </div>
         </div>
         ${!readOnly ? `
@@ -253,10 +386,13 @@
   }
 
   function renderTrackingSection() {
+    updateStopwatchDisplay();
     const runners = getRunners();
     const uCount = runners.filter((r) => trackMap[r.id]?.uturn?.done).length;
     const fCount = runners.filter((r) => trackMap[r.id]?.finish?.done).length;
-    const ranks = computeCategoryFinishRanks();
+    const { byCat, ranks } = computeCategoryStandings();
+
+    renderWinnersPanel(byCat);
 
     const elTotal = document.getElementById("trackStatTotal");
     const elU = document.getElementById("trackStatUturn");
@@ -305,7 +441,7 @@
                 <td>
                   ${uDone
                     ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                        <span class="pill pill-green">✓ ${fmtTime(rec.uturn.at)}</span>
+                        <span class="pill pill-green">✓ ${fmtPointTime(r, rec.uturn)}</span>
                         <span class="muted" style="font-size:0.72rem;">${app().esc(rec.uturn.by || "")}</span>
                         ${!readOnly ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:0.72rem;" data-track-undo="${r.id}" data-point="uturn" title="Undo U-Turn">↺</button>` : ""}
                       </div>`
@@ -317,7 +453,7 @@
                 <td>
                   ${fDone
                     ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                        <span class="pill pill-green">${rank ? `#${rank} • ` : "✓ "}${fmtTime(rec.finish.at)}</span>
+                        <span class="pill pill-green">${rank ? `#${rank} • ` : "✓ "}${fmtPointTime(r, rec.finish)}</span>
                         <span class="muted" style="font-size:0.72rem;">${app().esc(rec.finish.by || "")}</span>
                         ${!readOnly ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:0.72rem;" data-track-undo="${r.id}" data-point="finish" title="Undo Finish">↺</button>` : ""}
                       </div>`
@@ -354,7 +490,7 @@
                   <div>
                     ${uDone
                       ? `<div class="pill pill-green" style="width:100%;justify-content:space-between;">
-                          <span>✓ U-Turn ${fmtTime(rec.uturn.at)}</span>
+                          <span>✓ U-Turn ${fmtPointTime(r, rec.uturn)}</span>
                           ${!readOnly ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 4px;" data-track-undo="${r.id}" data-point="uturn">↺</button>` : ""}
                         </div>`
                       : (!readOnly && showU
@@ -365,7 +501,7 @@
                   <div>
                     ${fDone
                       ? `<div class="pill pill-green" style="width:100%;justify-content:space-between;">
-                          <span>✓ Finish ${fmtTime(rec.finish.at)}</span>
+                          <span>✓ Finish ${fmtPointTime(r, rec.finish)}</span>
                           ${!readOnly ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:0 4px;" data-track-undo="${r.id}" data-point="finish">↺</button>` : ""}
                         </div>`
                       : (!readOnly && showF
@@ -396,8 +532,8 @@
 
   function exportTrackingCsv() {
     const runners = getRunners();
-    const ranks = computeCategoryFinishRanks();
-    const rows = [["BIB", "Name", "Category", "Team", "U-Turn Status", "U-Turn Time", "U-Turn By", "Finish Status", "Finish Time", "Finish By", "Category Rank"]];
+    const { ranks } = computeCategoryStandings();
+    const rows = [["BIB", "Name", "Category", "Team", "U-Turn Status", "U-Turn Elapsed", "U-Turn By", "Finish Status", "Finish Elapsed", "Finish By", "Category Rank"]];
     runners.forEach((r) => {
       const rec = trackMap[r.id] || {};
       rows.push([
@@ -406,10 +542,10 @@
         r.category || "",
         r.team || "",
         rec.uturn?.done ? "Done" : "Pending",
-        rec.uturn?.at ? fmtTime(rec.uturn.at) : "",
+        rec.uturn?.done ? fmtPointTime(r, rec.uturn) : "",
         rec.uturn?.by || "",
         rec.finish?.done ? "Finished" : "Pending",
-        rec.finish?.at ? fmtTime(rec.finish.at) : "",
+        rec.finish?.done ? fmtPointTime(r, rec.finish) : "",
         rec.finish?.by || "",
         ranks[r.id] ? `#${ranks[r.id]}` : "",
       ]);
@@ -424,70 +560,21 @@
     URL.revokeObjectURL(url);
   }
 
-  async function openQrScanner() {
-    if (!("BarcodeDetector" in window)) {
-      app().showToast("QR Camera Scanner not supported in this browser — use BIB number box.");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-      const html = `
-        <div style="text-align:center;">
-          <video id="qrScanVideo" autoplay playsinline style="width:100%;max-height:280px;border-radius:10px;background:#000;"></video>
-          <p class="muted" style="margin-top:8px;">Point camera at Runner Pass / BIB QR code</p>
-          <div class="modal-footer"><button type="button" class="btn btn-outline" id="btnCloseQrScan">Close</button></div>
-        </div>
-      `;
-      let active = true;
-      const stopCam = () => {
-        active = false;
-        stream.getTracks().forEach((t) => t.stop());
-      };
-      app().openModal("Scan Runner QR", html, (e) => e.preventDefault());
-      const vid = document.getElementById("qrScanVideo");
-      vid.srcObject = stream;
-      document.getElementById("btnCloseQrScan").onclick = () => { stopCam(); app().closeModal(); };
-      document.getElementById("modalClose").addEventListener("click", stopCam, { once: true });
-
-      const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
-      const scanLoop = async () => {
-        if (!active) return;
-        try {
-          const codes = await detector.detect(vid);
-          if (codes.length > 0) {
-            const raw = String(codes[0].rawValue || "");
-            const m = raw.match(/[?&]t=([a-f0-9]+)/i);
-            const token = m ? m[1] : raw.trim();
-            const runner = getRunners().find((r) => r.qrToken === token || String(r.bibNumber) === token);
-            if (runner) {
-              stopCam();
-              app().closeModal();
-              const input = document.getElementById("trackQuickBib");
-              if (input) input.value = String(runner.bibNumber);
-              renderQuickLookup();
-              app().showToast(`Scanned BIB ${runner.bibNumber} — ${runner.name}`);
-              return;
-            }
-          }
-        } catch {}
-        if (active) requestAnimationFrame(scanLoop);
-      };
-      requestAnimationFrame(scanLoop);
-    } catch {
-      app().showToast("Camera permission denied or unavailable.");
-    }
-  }
-
   function startPolling() {
     stopPolling();
     pollTimer = setInterval(() => {
       if (!sectionActive || document.hidden) return;
       flushOfflineQueue().then(() => fetchTrackState(false));
     }, TRACK_POLL_MS);
+    clockTimer = setInterval(() => {
+      if (!sectionActive || document.hidden) return;
+      updateStopwatchDisplay();
+    }, 1000);
   }
 
   function stopPolling() {
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
   }
 
   function bindEvents() {
@@ -500,12 +587,16 @@
         renderTrackingSection();
       });
     }
+    document.getElementById("btnStart10km")?.addEventListener("click", () => handleRaceStart("10km"));
+    document.getElementById("btnStart5km")?.addEventListener("click", () => handleRaceStart("5km"));
+    document.getElementById("btnReset10km")?.addEventListener("click", () => handleRaceReset("10km"));
+    document.getElementById("btnReset5km")?.addEventListener("click", () => handleRaceReset("5km"));
+
     document.getElementById("trackQuickBib")?.addEventListener("input", renderQuickLookup);
     document.getElementById("trackSearch")?.addEventListener("input", () => { trackPage = 1; renderTrackingSection(); });
     document.getElementById("trackCatFilter")?.addEventListener("change", () => { trackPage = 1; renderTrackingSection(); });
     document.getElementById("trackStatusFilter")?.addEventListener("change", () => { trackPage = 1; renderTrackingSection(); });
     document.getElementById("btnTrackExport")?.addEventListener("click", exportTrackingCsv);
-    document.getElementById("btnTrackScanQr")?.addEventListener("click", openQrScanner);
     document.getElementById("btnTrackRefresh")?.addEventListener("click", () => fetchTrackState(true));
 
     document.getElementById("sec-race-tracking")?.addEventListener("click", async (e) => {

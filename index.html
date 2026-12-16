@@ -483,11 +483,40 @@
               <div class="cstat pending"><span>Yet to Finish</span><strong id="trackStatPending">0</strong></div>
             </div>
 
-            <!-- Quick BIB Keypad / QR Scanner -->
+            <!-- Live Stopwatches (10 KM & 5 KM Combined) -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px;">
+              <div style="padding:12px;border:1px solid var(--border);border-radius:10px;background:#EFF6FF;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <div>
+                  <div style="font-size:0.78rem;font-weight:700;color:#1D4ED8;">10 KM — Open Run</div>
+                  <div id="trackTimer10km" style="font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums;color:#0F172A;">00:00:00</div>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnStart10km">Start 10 KM</button>
+                  <button type="button" class="btn btn-ghost btn-sm admin-only" id="btnReset10km" title="Reset 10 KM Timer" hidden>↺</button>
+                </div>
+              </div>
+              <div style="padding:12px;border:1px solid var(--border);border-radius:10px;background:#FFF7ED;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <div>
+                  <div style="font-size:0.78rem;font-weight:700;color:#C2410C;">5 KM — Men, Women, Kids, Veterans</div>
+                  <div id="trackTimer5km" style="font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums;color:#0F172A;">00:00:00</div>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <button type="button" class="btn btn-orange btn-sm" id="btnStart5km">Start 5 KM</button>
+                  <button type="button" class="btn btn-ghost btn-sm admin-only" id="btnReset5km" title="Reset 5 KM Timer" hidden>↺</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Automatic Category Winners (1st, 2nd, 3rd) -->
+            <div style="margin-top:12px;">
+              <div style="font-size:0.85rem;font-weight:700;margin-bottom:6px;color:#0F172A;">🏆 Live Category Winners (1st, 2nd, 3rd)</div>
+              <div id="trackWinnersGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;"></div>
+            </div>
+
+            <!-- Quick BIB Keypad -->
             <div style="margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:#F8FAFC;">
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                <input type="text" inputmode="numeric" id="trackQuickBib" class="input" placeholder="Quick BIB # (e.g. 1024)..." style="max-width:220px;font-weight:700;font-size:1rem;" autocomplete="off" />
-                <button type="button" class="btn btn-outline" id="btnTrackScanQr">Scan QR</button>
+                <input type="text" inputmode="numeric" id="trackQuickBib" class="input" placeholder="Quick BIB # (e.g. 1024)..." style="max-width:240px;font-weight:700;font-size:1rem;" autocomplete="off" />
               </div>
               <div id="trackQuickPreview" style="margin-top:10px;"></div>
             </div>

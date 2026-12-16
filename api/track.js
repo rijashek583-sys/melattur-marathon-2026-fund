@@ -8,8 +8,14 @@ const IS_PREVIEW = process.env.VERCEL_ENV === "preview";
 const TRACK_KEY = IS_PREVIEW ? "mm26:track:preview:v1" : "mm26:track:v1";
 const TRACK_REV_KEY = IS_PREVIEW ? "mm26:track:preview:rev" : "mm26:track:rev";
 
+const META_FIELD = "__meta__";
+
 let memoryTrackMap = {};
 let memoryTrackRev = 1;
+
+function defaultMeta() {
+  return { starts: { "10km": null, "5km": null } };
+}
 
 function parseHashResult(raw) {
   const out = {};
@@ -76,15 +82,16 @@ async function getOneRecord(runnerId) {
 }
 
 async function saveOneRecord(runnerId, record) {
+  const isEmptyRunner = runnerId !== META_FIELD && !record.uturn && !record.finish;
   if (!db.hasRedis()) {
-    if (!record.uturn && !record.finish) {
+    if (isEmptyRunner) {
       delete memoryTrackMap[runnerId];
     } else {
       memoryTrackMap[runnerId] = JSON.parse(JSON.stringify(record));
     }
     return;
   }
-  if (!record.uturn && !record.finish) {
+  if (isEmptyRunner) {
     await db.redisCmd(["HDEL", TRACK_KEY, runnerId]);
   } else {
     await db.redisCmd(["HSET", TRACK_KEY, runnerId, JSON.stringify(record)]);
@@ -109,8 +116,10 @@ module.exports = async (req, res) => {
       if (sinceRev !== null && Number.isFinite(sinceRev) && sinceRev === rev) {
         return res.status(200).json({ ok: true, unchanged: true, rev });
       }
-      const records = await getAllRecords();
-      return res.status(200).json({ ok: true, unchanged: false, rev, records });
+      const rawRecords = await getAllRecords();
+      const meta = rawRecords[META_FIELD] || defaultMeta();
+      delete rawRecords[META_FIELD];
+      return res.status(200).json({ ok: true, unchanged: false, rev, meta, records: rawRecords });
     } catch (err) {
       return res.status(500).json({ ok: false, error: err.message || "Failed to load tracking data" });
     }
@@ -125,17 +134,48 @@ module.exports = async (req, res) => {
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
+    const action = String(body.action || "mark").trim();
+
+    if (action === "start_race" || action === "reset_race") {
+      const group = String(body.group || "").trim();
+      if (!["10km", "5km"].includes(group)) {
+        return res.status(400).json({ ok: false, error: "group must be '10km' or '5km'" });
+      }
+      if (action === "reset_race" && session.role !== "admin") {
+        return res.status(403).json({ ok: false, error: "Only admin can reset race timer" });
+      }
+      const meta = (await getOneRecord(META_FIELD)) || defaultMeta();
+      if (!meta.starts) meta.starts = { "10km": null, "5km": null };
+      if (action === "start_race") {
+        if (meta.starts[group]) {
+          const rev = await getCurrentRev();
+          return res.status(409).json({
+            ok: false,
+            duplicate: true,
+            rev,
+            meta,
+            error: `${group.toUpperCase()} race already started`,
+          });
+        }
+        meta.starts[group] = new Date().toISOString();
+      } else {
+        meta.starts[group] = null;
+      }
+      await saveOneRecord(META_FIELD, meta);
+      const rev = await bumpRev();
+      return res.status(200).json({ ok: true, rev, meta });
+    }
+
     const runnerId = String(body.runnerId || "").trim();
     const bibNumber = String(body.bibNumber || "").trim();
     const point = String(body.point || "").trim();
-    const action = String(body.action || "mark").trim();
 
     if (!runnerId) return res.status(400).json({ ok: false, error: "runnerId is required" });
     if (!["uturn", "finish"].includes(point)) {
       return res.status(400).json({ ok: false, error: "point must be 'uturn' or 'finish'" });
     }
     if (!["mark", "undo"].includes(action)) {
-      return res.status(400).json({ ok: false, error: "action must be 'mark' or 'undo'" });
+      return res.status(400).json({ ok: false, error: "action must be 'mark', 'undo', 'start_race', or 'reset_race'" });
     }
 
     const existing = (await getOneRecord(runnerId)) || {
