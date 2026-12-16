@@ -151,7 +151,7 @@
     const isAdmin = role === "admin";
     const isVolunteer = role === "volunteer";
     const isTracker = role === "tracker";
-    appLayout.classList.toggle("viewer-mode", !isAdmin);
+    appLayout.classList.toggle("viewer-mode", role === "viewer");
     appLayout.classList.toggle("volunteer-mode", isVolunteer);
     appLayout.classList.toggle("tracker-mode", isTracker);
     headerRolePill.textContent = isAdmin ? "Admin" : isVolunteer ? "Volunteer" : isTracker ? "Race Tracker" : "Viewer (Read-Only)";
