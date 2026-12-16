@@ -513,6 +513,10 @@ html, body {
 .layout.tracker-mode .finance-only { display: none !important; }
 .layout.tracker-mode .volunteer-dir-only { display: none !important; }
 .layout.tracker-mode .ai-fab { display: none !important; }
+.layout.viewer-mode .admin-or-volunteer,
+.layout.tracker-mode .admin-or-volunteer,
+.layout.viewer-mode .race-staff-only,
+.layout.tracker-mode .race-staff-only { display: none !important; }
 
 .nav-group-label {
   font-size: 0.68rem;

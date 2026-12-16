@@ -361,11 +361,11 @@
               <span class="pill" id="dirBibStateBadge">BIB Unlocked</span>
             </div>
             <div class="toolbar-right">
-              <button type="button" class="btn btn-outline btn-sm admin-only" id="btnOpenExcelModal">Upload Excel</button>
-              <button type="button" class="btn btn-orange btn-sm admin-only" id="btnOneClickBib">Generate BIB</button>
+              <button type="button" class="btn btn-outline btn-sm admin-or-volunteer" id="btnOpenExcelModal">Upload Excel</button>
+              <button type="button" class="btn btn-orange btn-sm admin-or-volunteer" id="btnOneClickBib">Generate BIB</button>
               <button type="button" class="btn btn-outline btn-sm admin-only" id="btnSendCloudWaBatch">API Batch Send</button>
-              <button type="button" class="btn btn-primary btn-sm admin-only" id="btnAddRaceRunner">+ Add Runner</button>
-              <div class="export-menu-wrap finance-only">
+              <button type="button" class="btn btn-primary btn-sm admin-or-volunteer" id="btnAddRaceRunner">+ Add Runner</button>
+              <div class="export-menu-wrap race-staff-only">
                 <button type="button" class="btn btn-outline btn-sm" id="btnExportDropdown">Export ▾</button>
                 <div class="export-menu" id="exportMenu" hidden>
                   <button type="button" class="export-item" data-race-export="all">All Runners (.xlsx)</button>
@@ -393,7 +393,7 @@
               <input type="search" id="dirSearch" class="input" placeholder="Search BIB, name, phone, or ticket ID..." style="flex:1;min-width:200px;" />
               <select id="dirCatFilter" class="select"><option value="all">All Categories</option></select>
               <select id="dirJerseyFilter" class="select"><option value="all">All Jerseys</option></select>
-              <select id="dirTeamFilter" class="select finance-only"><option value="all">All Teams</option></select>
+              <select id="dirTeamFilter" class="select race-staff-only"><option value="all">All Teams</option></select>
               <select id="dirStatusFilter" class="select">
                 <option value="all">All Statuses</option>
                 <option value="wa-sent">WA Sent</option>
@@ -415,8 +415,8 @@
             </div>
           </div>
 
-          <!-- Collapsible Uploaded Files Section (Admin only) -->
-          <div class="card admin-only" style="margin-bottom:12px;padding:10px 14px;">
+          <!-- Collapsible Uploaded Files Section (Admin & Volunteer) -->
+          <div class="card admin-or-volunteer" style="margin-bottom:12px;padding:10px 14px;">
             <button type="button" class="collapse-toggle" id="btnToggleUploadedFiles" aria-expanded="false">
               <span>Uploaded Files (<span id="uploadedFilesCount">0</span>)</span>
               <span id="uploadedFilesChevron">▸</span>
@@ -437,13 +437,13 @@
                     <th>Race Category</th>
                     <th class="num">Jersey</th>
                     <th class="ctr">WA</th>
-                    <th class="ctr finance-only">WA 2</th>
+                    <th class="ctr race-staff-only">WA 2</th>
                     <th class="ctr">BIB</th>
                     <th class="ctr">Kit</th>
                     <th class="ctr">Food</th>
                     <th class="ctr">Medal</th>
                     <th class="ctr">Cert</th>
-                    <th class="admin-only">Actions</th>
+                    <th class="admin-or-volunteer">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="dirTableBody"></tbody>

@@ -109,7 +109,7 @@ module.exports = async (req, res) => {
       }
       const overview = Race.computeRaceOverview(raceState);
 
-      if (session.role === "volunteer" || session.role === "tracker") {
+      if (session.role === "tracker") {
         return res.status(200).json({
           ok: true,
           role: session.role,
@@ -153,9 +153,8 @@ module.exports = async (req, res) => {
     const op = String(body.op || "").trim();
     const expectedVersion = body.expectedVersion !== undefined ? Number(body.expectedVersion) : undefined;
 
-    // Volunteers can ONLY update kit distribution items (not whatsappSent, not edits/deletions)
-    if (session.role === "volunteer" && op !== "update_distribution") {
-      return res.status(403).json({ ok: false, error: "Forbidden: Volunteers can only update race kit distribution." });
+    if (session.role === "volunteer" && op === "restore_race_backup") {
+      return res.status(403).json({ ok: false, error: "Forbidden: Admin access required to restore race backup." });
     }
 
     const raceState = await raceDb.loadRaceState();
@@ -166,9 +165,8 @@ module.exports = async (req, res) => {
       const runner = raceState.runners.find((r) => r.id === body.runnerId);
       if (!runner) return res.status(404).json({ ok: false, error: "Runner not found" });
       const itemKey = String(body.item || "").trim();
-      const allowedVolunteer = ["physicalBib", "jersey", "food", "medal", "certificate"];
       const allowedAdmin = [...Race.DIST_KEYS, "whatsapp2Sent"];
-      const allowed = session.role === "volunteer" ? allowedVolunteer : allowedAdmin;
+      const allowed = allowedAdmin;
       if (!allowed.includes(itemKey)) {
         return res.status(403).json({ ok: false, error: `Not authorized to update distribution item: ${itemKey}` });
       }
@@ -179,8 +177,8 @@ module.exports = async (req, res) => {
       if (!["pending", "done", "na"].includes(nextStatus)) {
         return res.status(400).json({ ok: false, error: "Invalid distribution status" });
       }
-      if (nextStatus === "na" && session.role !== "admin") {
-        return res.status(403).json({ ok: false, error: "Only admin can mark items Not Applicable" });
+      if (nextStatus === "na" && !["admin", "volunteer"].includes(session.role)) {
+        return res.status(403).json({ ok: false, error: "Only admin or volunteer can mark items Not Applicable" });
       }
       if (!runner.distribution) runner.distribution = Race.createDefaultDistribution();
       runner.distribution[itemKey] = {

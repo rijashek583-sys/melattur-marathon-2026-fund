@@ -15,8 +15,12 @@
     return window.MM26App;
   }
 
-  function isVolunteer() {
-    return ["volunteer", "tracker"].includes(app().getRole());
+  function isStrippedRole() {
+    return app().getRole() === "tracker";
+  }
+
+  function canEditDirectory() {
+    return ["admin", "volunteer"].includes(app().getRole());
   }
 
   function isAdmin() {
@@ -25,7 +29,7 @@
 
   async function load() {
     const data = await app().apiFetch("/api/race");
-    if (data.role === "volunteer") {
+    if (data.role === "tracker") {
       volunteerVersion = data.version;
       volunteerRunners = data.runners || [];
       overview = data.overview;
@@ -38,13 +42,13 @@
   }
 
   async function mutateRace(payload) {
-    const expectedVersion = isVolunteer() ? volunteerVersion : raceState?.version;
+    const expectedVersion = isStrippedRole() ? volunteerVersion : raceState?.version;
     try {
       const data = await app().apiFetch("/api/race", {
         method: "POST",
         body: JSON.stringify({ ...payload, expectedVersion }),
       });
-      if (data.role === "volunteer") {
+      if (data.role === "tracker") {
         volunteerVersion = data.version;
         volunteerRunners = data.runners || [];
         overview = {
@@ -72,7 +76,7 @@
   }
 
   function getRunnersList() {
-    return isVolunteer() ? volunteerRunners : (raceState?.runners || []);
+    return isStrippedRole() ? volunteerRunners : (raceState?.runners || []);
   }
 
   function getFilteredRunners() {
@@ -167,9 +171,9 @@
     document.getElementById("dirCompactStats").innerHTML = `
       <div class="cstat"><span>Total</span><strong>${o.totalRunners}</strong></div>
       <div class="cstat"><span>BIB Assigned</span><strong>${o.bibAssigned ?? runners.filter((r) => r.bibNumber).length}</strong></div>
-      ${!isVolunteer() ? `<div class="cstat done"><span>WA Sent</span><strong>${o.whatsappSent ?? 0}</strong></div>` : ""}
-      ${!isVolunteer() ? `<div class="cstat done"><span>API Sent</span><strong>${apiSentCount}</strong></div>` : ""}
-      ${!isVolunteer() ? `<div class="cstat done"><span>WA 2 Sent</span><strong>${wa2SentCount}</strong></div>` : ""}
+      ${!isStrippedRole() ? `<div class="cstat done"><span>WA Sent</span><strong>${o.whatsappSent ?? 0}</strong></div>` : ""}
+      ${!isStrippedRole() ? `<div class="cstat done"><span>API Sent</span><strong>${apiSentCount}</strong></div>` : ""}
+      ${!isStrippedRole() ? `<div class="cstat done"><span>WA 2 Sent</span><strong>${wa2SentCount}</strong></div>` : ""}
       <div class="cstat done"><span>BIB Collected</span><strong>${o.physicalBibDistributed}</strong></div>
       <div class="cstat done"><span>Jersey</span><strong>${o.jerseysDistributed}</strong></div>
       <div class="cstat done"><span>Food</span><strong>${o.foodDistributed}</strong></div>
@@ -276,7 +280,7 @@
           <tr>
             <td><span class="bib-badge ${r.bibNumber ? `assigned ${catCfg.colorClass}` : ""}">${app().esc(r.bibNumber || "—")}</span></td>
             <td>
-              ${!isVolunteer() ? `<button type="button" class="runner-link-btn" data-edit-race-runner="${r.id}">${app().esc(r.name)}</button>` : `<strong>${app().esc(r.name)}</strong>`}
+              ${canEditDirectory() ? `<button type="button" class="runner-link-btn" data-edit-race-runner="${r.id}">${app().esc(r.name)}</button>` : `<strong>${app().esc(r.name)}</strong>`}
               ${isNoMedal(r) ? `<span class="pill pill-red" style="margin-left:4px;">No Medal</span>` : ""}
               ${r.needsResend ? `<span class="pill pill-red" style="margin-left:4px;">Resend</span>` : ""}
               ${delivBadge}
@@ -286,13 +290,13 @@
             <td class="num"><strong>${r.jerseySize || "—"}</strong></td>
             <td class="ctr">
               <div style="display:inline-flex;align-items:center;gap:4px;">
-                ${renderCheckCell(r, "whatsappSent", isVolunteer() || readOnlyViewer)}
+                ${renderCheckCell(r, "whatsappSent", !canEditDirectory())}
                 ${isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.72rem;" data-wa-runner="${r.id}" title="Send Runner Pass (${(r.whatsappAttempts || []).length} attempts)">${waAttempted ? "Resend" : "WA"}</button>` : ""}
               </div>
             </td>
-            <td class="ctr finance-only">
+            <td class="ctr race-staff-only">
               <div style="display:inline-flex;align-items:center;gap:4px;">
-                <input type="checkbox" class="dist-check" data-dist-check="${r.id}" data-dist-item="whatsapp2Sent" ${wa2Checked ? "checked" : ""} ${isVolunteer() || readOnlyViewer ? "disabled" : ""} aria-label="whatsapp2Sent" />
+                <input type="checkbox" class="dist-check" data-dist-check="${r.id}" data-dist-item="whatsapp2Sent" ${wa2Checked ? "checked" : ""} ${!canEditDirectory() ? "disabled" : ""} aria-label="whatsapp2Sent" />
                 ${isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.72rem;" data-kitmsg-runner="${r.id}" title="Send BIB Collection Notice (bib_kit_collection_2026)">${wa2Attempted ? "Resend" : "WA 2"}</button>` : ""}
               </div>
             </td>
@@ -301,7 +305,7 @@
             <td class="ctr">${renderCheckCell(r, "food", readOnlyViewer)}</td>
             <td class="ctr">${renderCheckCell(r, "medal", readOnlyViewer)}</td>
             <td class="ctr">${renderCheckCell(r, "certificate", readOnlyViewer)}</td>
-            <td class="admin-only">
+            <td class="admin-or-volunteer">
               <div style="display:flex;gap:4px;">
                 <button type="button" class="btn btn-orange btn-sm" data-pass-runner="${r.id}" ${!r.bibNumber ? "disabled title='Assign BIB first'" : "title='Preview / Send Digital Runner Pass'"}>Pass</button>
                 <button type="button" class="btn btn-outline btn-sm" data-edit-race-runner="${r.id}">Edit</button>
@@ -315,7 +319,7 @@
       : `<tr><td colspan="12" style="text-align:center;padding:24px;" class="muted">No runners found. Click "Upload Excel" or "+ Add Runner" to get started.</td></tr>`;
 
     const KIT_LABELS = [
-      ...(isVolunteer() ? [] : [["whatsappSent", "WA Sent"], ["whatsapp2Sent", "WA 2 Sent"]]),
+      ...(isStrippedRole() ? [] : [["whatsappSent", "WA Sent"], ["whatsapp2Sent", "WA 2 Sent"]]),
       ["physicalBib", "BIB Collected"],
       ["jersey", "Jersey"],
       ["food", "Food"],
@@ -337,7 +341,7 @@
               ${isNoMedal(r) ? `<span class="pill pill-red" style="margin-left:4px;">No Medal</span>` : ""}
               <div class="muted" style="margin-top:4px;"><span class="cat-pill ${catCfg.colorClass}">${app().esc(r.category)}</span> • Jersey: <strong>${r.jerseySize || "Unmapped"}</strong></div>
             </div>
-            ${isAdmin() ? `<div style="display:flex;gap:4px;"><button type="button" class="btn btn-orange btn-sm" data-pass-runner="${r.id}" ${!r.bibNumber ? "disabled" : ""}>Pass</button><button type="button" class="btn btn-outline btn-sm" data-wa-runner="${r.id}">WA</button><button type="button" class="btn btn-outline btn-sm" data-edit-race-runner="${r.id}">Edit</button></div>` : ""}
+            ${canEditDirectory() ? `<div style="display:flex;gap:4px;"><button type="button" class="btn btn-orange btn-sm" data-pass-runner="${r.id}" ${!r.bibNumber ? "disabled" : ""}>Pass</button>${isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" data-wa-runner="${r.id}">WA</button>` : ""}<button type="button" class="btn btn-outline btn-sm" data-edit-race-runner="${r.id}">Edit</button></div>` : ""}
           </div>
           <div class="mobile-kit-grid">
             ${KIT_LABELS.map(([k, lbl]) => {
@@ -886,8 +890,8 @@
         <button type="button" class="btn btn-outline btn-sm" id="btnPassClose">Close</button>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-outline btn-sm" id="btnPassDownload">Download PNG</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btnPassCloudWa">Send Pass API</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnPassColWa">Send WA 2</button>
+          ${isAdmin() ? `<button type="button" class="btn btn-primary btn-sm" id="btnPassCloudWa">Send Pass API</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnPassColWa">Send WA 2</button>` : ""}
           <button type="button" class="btn btn-orange btn-sm" id="btnPassShareWa">Manual WhatsApp</button>
         </div>
       </div>
@@ -922,34 +926,38 @@
     document.getElementById("btnPassShareWa").onclick = async () => {
       await shareRunnerPassWithWhatsApp(r, canvas);
     };
-    document.getElementById("btnPassCloudWa").onclick = async () => {
-      const btn = document.getElementById("btnPassCloudWa");
-      btn.disabled = true;
-      btn.textContent = "Sending...";
-      try {
-        const res = await sendRunnerViaCloudApi(r, canvas, "runner_pass_2026");
-        app().showToast(`Sent via Cloud API (${res.wamid.slice(0, 14)}...)`);
-      } catch (err) {
-        app().showToast(err.message || "Cloud API send failed");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Send Pass API";
-      }
-    };
-    document.getElementById("btnPassColWa").onclick = async () => {
-      const btn = document.getElementById("btnPassColWa");
-      btn.disabled = true;
-      btn.textContent = "Sending...";
-      try {
-        const res = await sendRunnerViaCloudApi(r, null, "bib_kit_collection_2026");
-        app().showToast(`WA 2 sent (${res.wamid.slice(0, 14)}...)`);
-      } catch (err) {
-        app().showToast(err.message || "WA 2 send failed");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Send WA 2";
-      }
-    };
+    if (document.getElementById("btnPassCloudWa")) {
+      document.getElementById("btnPassCloudWa").onclick = async () => {
+        const btn = document.getElementById("btnPassCloudWa");
+        btn.disabled = true;
+        btn.textContent = "Sending...";
+        try {
+          const res = await sendRunnerViaCloudApi(r, canvas, "runner_pass_2026");
+          app().showToast(`Sent via Cloud API (${res.wamid.slice(0, 14)}...)`);
+        } catch (err) {
+          app().showToast(err.message || "Cloud API send failed");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Send Pass API";
+        }
+      };
+    }
+    if (document.getElementById("btnPassColWa")) {
+      document.getElementById("btnPassColWa").onclick = async () => {
+        const btn = document.getElementById("btnPassColWa");
+        btn.disabled = true;
+        btn.textContent = "Sending...";
+        try {
+          const res = await sendRunnerViaCloudApi(r, null, "bib_kit_collection_2026");
+          app().showToast(`WA 2 sent (${res.wamid.slice(0, 14)}...)`);
+        } catch (err) {
+          app().showToast(err.message || "WA 2 send failed");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Send WA 2";
+        }
+      };
+    }
   }
 
   async function renderPassPngDataUrl(r, existingCanvas) {
