@@ -1537,5 +1537,8 @@
     }
   });
 
-  window.MarathonRaceUI = { load, getRunners: () => raceState?.runners || [] };
+  window.MarathonRaceUI = {
+    load,
+    getRunners: () => (raceState?.runners?.length ? raceState.runners : volunteerRunners) || [],
+  };
 })();

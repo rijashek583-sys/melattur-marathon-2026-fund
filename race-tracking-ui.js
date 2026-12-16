@@ -32,7 +32,7 @@
     pendingQueue = [];
   }
 
-  function app() { return window.MarathonApp; }
+  function app() { return window.MM26App; }
   function raceUi() { return window.MarathonRaceUI; }
   function isViewer() { return app()?.getRole() === "viewer"; }
   function isAdmin() { return app()?.getRole() === "admin"; }
