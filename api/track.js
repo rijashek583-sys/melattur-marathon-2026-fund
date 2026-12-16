@@ -107,7 +107,7 @@ module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
 
   if (req.method === "GET") {
-    const session = requireAuth(req, res, ["admin", "viewer", "volunteer"], false);
+    const session = requireAuth(req, res, ["admin", "viewer", "volunteer", "tracker"], false);
     if (!session) return;
     try {
       const rev = await getCurrentRev();
@@ -129,7 +129,7 @@ module.exports = async (req, res) => {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
   }
 
-  const session = requireAuth(req, res, ["admin", "volunteer"], true);
+  const session = requireAuth(req, res, ["admin", "volunteer", "tracker"], true);
   if (!session) return;
 
   try {

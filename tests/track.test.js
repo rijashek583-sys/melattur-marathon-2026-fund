@@ -122,6 +122,16 @@ async function run() {
   assert.strictEqual(res._out.body.meta.starts["10km"], null);
   assert.strictEqual(res._out.body.meta.starts["5km"], null);
 
+  // 13. Tracker role can mark checkpoints (200) but cannot reset_all (403)
+  res = makeRes();
+  await trackHandler(makeReq("POST", "tracker", { runnerId: "r2", bibNumber: "1002", point: "uturn", action: "mark" }), res);
+  assert.strictEqual(res._out.statusCode, 200);
+  assert.strictEqual(res._out.body.record.uturn.done, true);
+
+  res = makeRes();
+  await trackHandler(makeReq("POST", "tracker", { action: "reset_all" }), res);
+  assert.strictEqual(res._out.statusCode, 403);
+
   console.log("ALL LIVE RACE TRACKING TESTS PASSED!");
 }
 

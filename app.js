@@ -125,10 +125,10 @@
   }
 
   async function loadLedgerFromServer() {
-    if (role === "volunteer") {
+    if (role === "volunteer" || role === "tracker") {
       applyRoleUI();
       headerSyncPill.textContent = "Synced";
-      switchSection("race-directory");
+      switchSection(role === "tracker" ? "race-tracking" : "race-directory");
       if (window.MarathonRaceUI) await window.MarathonRaceUI.load();
       if (window.MarathonTrackUI) await window.MarathonTrackUI.load();
       return;
@@ -149,10 +149,12 @@
   function applyRoleUI() {
     const isAdmin = role === "admin";
     const isVolunteer = role === "volunteer";
+    const isTracker = role === "tracker";
     appLayout.classList.toggle("viewer-mode", !isAdmin);
     appLayout.classList.toggle("volunteer-mode", isVolunteer);
-    headerRolePill.textContent = isAdmin ? "Admin" : isVolunteer ? "Volunteer" : "Viewer (Read-Only)";
-    sidebarRoleChip.textContent = `Role: ${isAdmin ? "Admin" : isVolunteer ? "Volunteer" : "Read-Only Viewer"}`;
+    appLayout.classList.toggle("tracker-mode", isTracker);
+    headerRolePill.textContent = isAdmin ? "Admin" : isVolunteer ? "Volunteer" : isTracker ? "Race Tracker" : "Viewer (Read-Only)";
+    sidebarRoleChip.textContent = `Role: ${isAdmin ? "Admin" : isVolunteer ? "Volunteer" : isTracker ? "Race Tracker" : "Read-Only Viewer"}`;
     sidebarStorageChip.textContent = `Storage: ${storageMode}`;
   }
 

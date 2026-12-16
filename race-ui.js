@@ -16,7 +16,7 @@
   }
 
   function isVolunteer() {
-    return app().getRole() === "volunteer";
+    return ["volunteer", "tracker"].includes(app().getRole());
   }
 
   function isAdmin() {

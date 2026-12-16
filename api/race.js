@@ -84,7 +84,7 @@ function toVolunteerRunner(r) {
 
 module.exports = async (req, res) => {
   if (req.method === "GET") {
-    const session = requireAuth(req, res, ["admin", "viewer", "volunteer"], false);
+    const session = requireAuth(req, res, ["admin", "viewer", "volunteer", "tracker"], false);
     if (!session) return;
     try {
       const raceState = await raceDb.loadRaceState();
@@ -109,10 +109,10 @@ module.exports = async (req, res) => {
       }
       const overview = Race.computeRaceOverview(raceState);
 
-      if (session.role === "volunteer") {
+      if (session.role === "volunteer" || session.role === "tracker") {
         return res.status(200).json({
           ok: true,
-          role: "volunteer",
+          role: session.role,
           version: raceState.version,
           overview: {
             totalRunners: overview.totalRunners,

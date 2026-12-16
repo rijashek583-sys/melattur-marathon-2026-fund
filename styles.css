@@ -509,6 +509,10 @@ html, body {
 .layout.volunteer-mode .admin-only { display: none !important; }
 .layout.volunteer-mode .finance-only { display: none !important; }
 .layout.volunteer-mode .ai-fab { display: none !important; }
+.layout.tracker-mode .admin-only { display: none !important; }
+.layout.tracker-mode .finance-only { display: none !important; }
+.layout.tracker-mode .volunteer-dir-only { display: none !important; }
+.layout.tracker-mode .ai-fab { display: none !important; }
 
 .nav-group-label {
   font-size: 0.68rem;

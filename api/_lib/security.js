@@ -13,11 +13,12 @@ function getRequiredSecrets() {
   const authSecret = process.env.AUTH_SECRET;
   const viewerPassword = process.env.VIEWER_PASSWORD || "";
   const volunteerPassword = process.env.VOLUNTEER_PASSWORD || "";
+  const trackerPassword = process.env.TRACKER_PASSWORD || "melattur@run";
 
   if (!adminPassword || !authSecret || authSecret.length < 16) {
     return { ok: false, error: "Server misconfiguration: ADMIN_PASSWORD and AUTH_SECRET (>=16 chars) are required." };
   }
-  return { ok: true, adminPassword, viewerPassword, volunteerPassword, authSecret };
+  return { ok: true, adminPassword, viewerPassword, volunteerPassword, trackerPassword, authSecret };
 }
 
 function getClientIp(req) {
@@ -176,6 +177,9 @@ function verifyCredential(credential) {
   }
   if (secrets.volunteerPassword && constantTimeMatch(input, secrets.volunteerPassword)) {
     return { role: "volunteer", name: "Volunteer" };
+  }
+  if (secrets.trackerPassword && constantTimeMatch(input, secrets.trackerPassword)) {
+    return { role: "tracker", name: "Race Tracker" };
   }
   return null;
 }
