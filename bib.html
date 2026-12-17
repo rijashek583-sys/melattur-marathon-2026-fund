@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Melattur Marathon 2026 — Find Your BIB &amp; Runner Pass</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Malayalam:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans Malayalam", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #F1F5F9;
+      color: #0F172A;
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 480px;
+      margin: 10px auto 32px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-badge {
+      background: linear-gradient(135deg, #F97316, #EA580C);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.85rem;
+      padding: 6px 10px;
+      border-radius: 8px;
+      letter-spacing: 0.5px;
+    }
+    .brand-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .lang-btn {
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: #0F172A;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    .lang-btn:hover { background: #F8FAFC; }
+    .card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 20px 18px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #0F172A;
+      margin-bottom: 6px;
+      line-height: 1.35;
+    }
+    .subtitle {
+      font-size: 0.88rem;
+      color: #475569;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+    .steps {
+      background: #FFF7ED;
+      border: 1px solid #FED7AA;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      color: #9A3412;
+      line-height: 1.55;
+      margin-bottom: 16px;
+    }
+    .steps strong { display: block; margin-bottom: 2px; color: #7C2D12; }
+    .search-row {
+      display: flex;
+      gap: 8px;
+    }
+    .input {
+      flex: 1;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #0F172A;
+      outline: none;
+      width: 100%;
+    }
+    .input:focus { border-color: #EA580C; }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #F97316, #EA580C);
+      color: #FFFFFF;
+    }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-dark {
+      background: #0F172A;
+      color: #FFFFFF;
+      width: 100%;
+      margin-top: 12px;
+    }
+    .status-msg {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+    .status-err { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
+    .runner-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+      margin-bottom: 12px;
+    }
+    .bib-hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px dashed #CBD5E1;
+      margin-bottom: 12px;
+    }
+    .bib-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #64748B;
+      letter-spacing: 0.5px;
+    }
+    .bib-num {
+      font-size: 2.1rem;
+      font-weight: 800;
+      color: #EA580C;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    .cat-pill {
+      display: inline-block;
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border: 1px solid #BFDBFE;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      font-size: 0.88rem;
+    }
+    .field-lbl {
+      font-size: 0.72rem;
+      color: #64748B;
+      font-weight: 600;
+    }
+    .field-val {
+      font-weight: 700;
+      color: #0F172A;
+      margin-top: 2px;
+      word-break: break-word;
+    }
+    .footer-help {
+      text-align: center;
+      font-size: 0.78rem;
+      color: #64748B;
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+    .footer-help a { color: #EA580C; font-weight: 700; text-decoration: none; }
+    @media (max-width: 420px) {
+      .search-row { flex-direction: column; }
+      .btn-primary { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-bar">
+      <div class="brand">
+        <span class="brand-badge">MM26</span>
+        <span class="brand-title">Melattur Marathon 2026</span>
+      </div>
+      <button type="button" class="lang-btn" id="btnLangToggle">English</button>
+    </div>
+
+    <div class="card">
+      <h1 id="tTitle">നിങ്ങളുടെ BIB നമ്പർ &amp; Runner Pass പരിശോധിക്കുക</h1>
+      <p class="subtitle" id="tSub">രജിസ്റ്റർ ചെയ്ത 10 അക്ക മൊബൈൽ നമ്പർ നൽകി നിങ്ങളുടെ BIB നമ്പറും ഡിജിറ്റൽ പാസും ഉടൻ ഡൗൺലോഡ് ചെയ്യാം.</p>
+
+      <div class="steps" id="tSteps">
+        <strong>എങ്ങനെ പരിശോധിക്കാം:</strong>
+        1. രജിസ്ട്രേഷൻ സമയത്ത് നൽകിയ 10 അക്ക ഫോൺ നമ്പർ താഴെ ടൈപ്പ് ചെയ്യുക.<br />
+        2. <b>പരിശോധിക്കുക</b> ബട്ടൺ അമർത്തുക.<br />
+        3. നിങ്ങളുടെ BIB നമ്പറും വിവരങ്ങളും കാണാം; താഴെയുള്ള ബട്ടൺ വഴി <b>Runner Pass</b> ഡൗൺലോഡ് ചെയ്യാം.
+      </div>
+
+      <form id="bibLookupForm">
+        <div class="search-row">
+          <input type="tel" inputmode="numeric" id="phoneInput" class="input" placeholder="10 അക്ക ഫോൺ നമ്പർ..." maxlength="15" autocomplete="tel" required />
+          <button type="submit" class="btn btn-primary" id="btnSearch">പരിശോധിക്കുക</button>
+        </div>
+      </form>
+
+      <div id="statusBox" class="status-msg status-err" hidden></div>
+    </div>
+
+    <div id="resultsBox"></div>
+
+    <div class="footer-help" id="tHelp">
+      വിവരങ്ങൾ കണ്ടെത്താൻ സാധിക്കുന്നില്ലെങ്കിൽ ഹെൽപ്പ്‌ഡെസ്ക്കുമായി ബന്ധപ്പെടുക:
+      <a href="https://wa.me/919400319583" target="_blank" rel="noopener">+91 94003 19583</a> •
+      <a href="https://wa.me/919656994927" target="_blank" rel="noopener">+91 96569 94927</a>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="lib/race.js"></script>
+  <script src="lib/pass-card.js"></script>
+  <script>
+    (function () {
+      const I18N = {
+        ml: {
+          toggleBtn: "English",
+          title: "നിങ്ങളുടെ BIB നമ്പർ & Runner Pass പരിശോധിക്കുക",
+          sub: "രജിസ്റ്റർ ചെയ്ത 10 അക്ക മൊബൈൽ നമ്പർ നൽകി നിങ്ങളുടെ BIB നമ്പറും ഡിജിറ്റൽ പാസും ഉടൻ ഡൗൺലോഡ് ചെയ്യാം.",
+          steps: "<strong>എങ്ങനെ പരിശോധിക്കാം:</strong>1. രജിസ്ട്രേഷൻ സമയത്ത് നൽകിയ 10 അക്ക ഫോൺ നമ്പർ താഴെ ടൈപ്പ് ചെയ്യുക.<br/>2. <b>പരിശോധിക്കുക</b> ബട്ടൺ അമർത്തുക.<br/>3. നിങ്ങളുടെ BIB നമ്പറും വിവരങ്ങളും കാണാം; താഴെയുള്ള ബട്ടൺ വഴി <b>Runner Pass</b> ഡൗൺലോഡ് ചെയ്യാം.",
+          placeholder: "10 അക്ക ഫോൺ നമ്പർ...",
+          searchBtn: "പരിശോധിക്കുക",
+          searching: "തിരയുന്നു...",
+          invalidPhone: "ദയവായി ശരിയായ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക.",
+          notFound: "ഈ മൊബൈൽ നമ്പറിൽ രജിസ്ട്രേഷൻ കണ്ടെത്താനായില്ല. നമ്പർ ശരിയാണോ എന്ന് പരിശോധിക്കുക.",
+          netErr: "സെർവറുമായി ബന്ധപ്പെടാൻ സാധിച്ചില്ല. ദയവായി വീണ്ടും ശ്രമിക്കുക.",
+          bibLbl: "BIB നമ്പർ",
+          nameLbl: "പേര്",
+          jerseyLbl: "ജേഴ്സി സൈസ്",
+          teamLbl: "ടീം / ക്ലബ്ബ്",
+          downloadBtn: "Runner Pass ഡൗൺലോഡ് ചെയ്യുക (PNG)",
+          downloading: "തയ്യാറാക്കുന്നു...",
+          helpHtml: 'വിവരങ്ങൾ കണ്ടെത്താൻ സാധിക്കുന്നില്ലെങ്കിൽ ഹെൽപ്പ്‌ഡെസ്ക്കുമായി ബന്ധപ്പെടുക: <a href="https://wa.me/919400319583" target="_blank" rel="noopener">+91 94003 19583</a> • <a href="https://wa.me/919656994927" target="_blank" rel="noopener">+91 96569 94927</a>',
+        },
+        en: {
+          toggleBtn: "മലയാളം",
+          title: "Find Your BIB Number & Runner Pass",
+          sub: "Enter your registered 10-digit mobile number to view your BIB number and download your digital Runner Pass.",
+          steps: "<strong>How to check:</strong>1. Enter the 10-digit mobile number used during registration.<br/>2. Tap <b>Check BIB</b>.<br/>3. View your BIB details and tap <b>Download Runner Pass</b> to save your pass.",
+          placeholder: "10-digit mobile number...",
+          searchBtn: "Check BIB",
+          searching: "Searching...",
+          invalidPhone: "Please enter a valid 10-digit mobile number.",
+          notFound: "No registration found for this mobile number. Please check the number and try again.",
+          netErr: "Could not connect to server. Please try again.",
+          bibLbl: "BIB Number",
+          nameLbl: "Runner Name",
+          jerseyLbl: "Jersey Size",
+          teamLbl: "Team / Club",
+          downloadBtn: "Download Runner Pass (PNG)",
+          downloading: "Generating...",
+          helpHtml: 'Need help finding your BIB? Contact Helpdesk: <a href="https://wa.me/919400319583" target="_blank" rel="noopener">+91 94003 19583</a> • <a href="https://wa.me/919656994927" target="_blank" rel="noopener">+91 96569 94927</a>',
+        },
+      };
+
+      let lang = "ml";
+      let lastData = null;
+
+      function esc(s) {
+        return String(s ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function applyLang() {
+        const t = I18N[lang];
+        document.documentElement.lang = lang;
+        document.getElementById("btnLangToggle").textContent = t.toggleBtn;
+        document.getElementById("tTitle").textContent = t.title;
+        document.getElementById("tSub").textContent = t.sub;
+        document.getElementById("tSteps").innerHTML = t.steps;
+        document.getElementById("phoneInput").placeholder = t.placeholder;
+        document.getElementById("btnSearch").textContent = t.searchBtn;
+        document.getElementById("tHelp").innerHTML = t.helpHtml;
+        if (lastData) renderResults(lastData);
+      }
+
+      function showError(msg) {
+        const box = document.getElementById("statusBox");
+        box.textContent = msg;
+        box.hidden = false;
+      }
+
+      function hideError() {
+        document.getElementById("statusBox").hidden = true;
+      }
+
+      function renderResults(data) {
+        const t = I18N[lang];
+        const box = document.getElementById("resultsBox");
+        const runners = data?.runners || [];
+        if (runners.length === 0) {
+          box.innerHTML = "";
+          return;
+        }
+        box.innerHTML = runners.map((r, idx) => `
+          <div class="runner-card">
+            <div class="bib-hero">
+              <div>
+                <div class="bib-label">${esc(t.bibLbl)}</div>
+                <div class="bib-num">${esc(r.bibNumber)}</div>
+              </div>
+              <span class="cat-pill">${esc(r.category || "—")}</span>
+            </div>
+            <div class="grid">
+              <div>
+                <div class="field-lbl">${esc(t.nameLbl)}</div>
+                <div class="field-val">${esc(r.name)}</div>
+              </div>
+              <div>
+                <div class="field-lbl">${esc(t.jerseyLbl)}</div>
+                <div class="field-val">${esc(r.jerseySize || "—")}</div>
+              </div>
+              ${r.team ? `
+              <div style="grid-column:1/-1;">
+                <div class="field-lbl">${esc(t.teamLbl)}</div>
+                <div class="field-val">${esc(r.team)}</div>
+              </div>` : ""}
+            </div>
+            <button type="button" class="btn btn-dark" data-dl-idx="${idx}">${esc(t.downloadBtn)}</button>
+          </div>
+        `).join("");
+      }
+
+      document.getElementById("btnLangToggle").addEventListener("click", () => {
+        lang = lang === "ml" ? "en" : "ml";
+        applyLang();
+      });
+
+      document.getElementById("bibLookupForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const t = I18N[lang];
+        hideError();
+        const raw = document.getElementById("phoneInput").value.trim();
+        const digits = raw.replace(/\D/g, "");
+        if (digits.length < 10) {
+          showError(t.invalidPhone);
+          return;
+        }
+        const btn = document.getElementById("btnSearch");
+        btn.disabled = true;
+        btn.textContent = t.searching;
+        try {
+          const res = await fetch(`/api/find-bib?phone=${encodeURIComponent(digits.slice(-10))}`);
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            lastData = null;
+            document.getElementById("resultsBox").innerHTML = "";
+            showError(res.status === 404 ? t.notFound : (data.error || t.netErr));
+            return;
+          }
+          lastData = data;
+          renderResults(data);
+        } catch {
+          showError(t.netErr);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = t.searchBtn;
+        }
+      });
+
+      document.getElementById("resultsBox").addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-dl-idx]");
+        if (!btn || !lastData) return;
+        const r = lastData.runners[Number(btn.dataset.dlIdx)];
+        if (!r || !window.MarathonPassCard) return;
+        const t = I18N[lang];
+        btn.disabled = true;
+        btn.textContent = t.downloading;
+        try {
+          const canvas = document.createElement("canvas");
+          const eventInfo = lastData.eventInfo || window.MarathonRace?.DEFAULT_EVENT_INFO;
+          const verifyUrl = `${location.origin}/verify?t=${encodeURIComponent(r.qrToken || "")}`;
+          await window.MarathonPassCard.renderToCanvas(canvas, r, eventInfo, verifyUrl, window.qrcode);
+          canvas.toBlob((blob) => {
+            if (!blob) return;
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            const safe = String(r.name || "Runner").replace(/[^a-zA-Z0-9_-]/g, "_");
+            a.href = url;
+            a.download = `Melattur_Marathon_2026_BIB_${r.bibNumber}_${safe}.png`;
+            a.click();
+            URL.revokeObjectURL(url);
+          }, "image/png", 1.0);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = t.downloadBtn;
+        }
+      });
+
+      applyLang();
+    })();
+  </script>
+</body>
+</html>
