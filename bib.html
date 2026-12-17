@@ -130,6 +130,25 @@
       width: 100%;
       margin-top: 12px;
     }
+    .btn-wa {
+      background: #16A34A;
+      color: #FFFFFF;
+      width: 100%;
+      margin-top: 8px;
+      display: inline-block;
+      text-align: center;
+      text-decoration: none;
+    }
+    .event-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      font-size: 0.83rem;
+      color: #334155;
+      line-height: 1.6;
+    }
     .status-msg {
       margin-top: 12px;
       padding: 10px 12px;
@@ -272,6 +291,8 @@
           nameLbl: "പേര്",
           jerseyLbl: "ജേഴ്സി സൈസ്",
           teamLbl: "ടീം / ക്ലബ്ബ്",
+          eventHtml: "<strong>🏁 ഇവന്റ് വിവരങ്ങൾ:</strong><br/>📅 തീയതി: <b>2026 ഡിസംബർ 20 (ഞായർ)</b><br/>⏰ റിപ്പോർട്ടിംഗ്: <b>രാവിലെ 6:00 AM</b> (ഫ്ലാഗ് ഓഫ്: 6:30 AM മുതൽ)<br/>📍 സ്ഥലം: <b>ജാംജൂം, മേലാറ്റൂർ (Jamjoom, Melattur)</b><br/>🎟️ റേസ് കിറ്റും BIB-ഉം വാങ്ങാൻ ഈ പാസ് കൈയിൽ കരുതുക.",
+          waGroupBtn: "💬 Official WhatsApp ഗ്രൂപ്പിൽ ചേരുക",
           downloadBtn: "Runner Pass ഡൗൺലോഡ് ചെയ്യുക (PNG)",
           downloading: "തയ്യാറാക്കുന്നു...",
           helpHtml: 'വിവരങ്ങൾ കണ്ടെത്താൻ സാധിക്കുന്നില്ലെങ്കിൽ ഹെൽപ്പ്‌ഡെസ്ക്കുമായി ബന്ധപ്പെടുക: <a href="https://wa.me/919400319583" target="_blank" rel="noopener">+91 94003 19583</a> • <a href="https://wa.me/919656994927" target="_blank" rel="noopener">+91 96569 94927</a>',
@@ -291,6 +312,8 @@
           nameLbl: "Runner Name",
           jerseyLbl: "Jersey Size",
           teamLbl: "Team / Club",
+          eventHtml: "<strong>🏁 Event Details:</strong><br/>📅 Date: <b>Sunday, 20 December 2026</b><br/>⏰ Reporting: <b>6:00 AM</b> (Flag-off: 6:30 AM onwards)<br/>📍 Venue: <b>Jamjoom, Melattur</b><br/>🎟️ Please keep this pass ready for race kit &amp; BIB collection.",
+          waGroupBtn: "💬 Join Official WhatsApp Community",
           downloadBtn: "Download Runner Pass (PNG)",
           downloading: "Generating...",
           helpHtml: 'Need help finding your BIB? Contact Helpdesk: <a href="https://wa.me/919400319583" target="_blank" rel="noopener">+91 94003 19583</a> • <a href="https://wa.me/919656994927" target="_blank" rel="noopener">+91 96569 94927</a>',
@@ -363,7 +386,9 @@
                 <div class="field-val">${esc(r.team)}</div>
               </div>` : ""}
             </div>
+            <div class="event-box">${t.eventHtml}</div>
             <button type="button" class="btn btn-dark" data-dl-idx="${idx}">${esc(t.downloadBtn)}</button>
+            <a href="https://chat.whatsapp.com/DE8uJGPMJurBzTUzJvx7IW" target="_blank" rel="noopener" class="btn btn-wa">${esc(t.waGroupBtn)}</a>
           </div>
         `).join("");
       }
