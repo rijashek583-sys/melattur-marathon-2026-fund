@@ -82,18 +82,35 @@ async function run() {
   assert.strictEqual(res._out.body.record.finish.done, true);
   assert.strictEqual(res._out.body.rev, 3);
 
-  // 8. Volunteer starts 5km stopwatch
+  // 8. Volunteer/Tracker cannot start_race (403), Admin can start_race (200) & stop_race (200)
   res = makeRes();
   await trackHandler(makeReq("POST", "volunteer", { action: "start_race", group: "5km" }), res);
+  assert.strictEqual(res._out.statusCode, 403);
+
+  res = makeRes();
+  await trackHandler(makeReq("POST", "tracker", { action: "start_race", group: "5km" }), res);
+  assert.strictEqual(res._out.statusCode, 403);
+
+  res = makeRes();
+  await trackHandler(makeReq("POST", "admin", { action: "start_race", group: "5km" }), res);
   assert.strictEqual(res._out.statusCode, 200);
   assert.ok(res._out.body.meta.starts["5km"]);
 
   // 9. Duplicate start_race for 5km returns 409
   res = makeRes();
-  await trackHandler(makeReq("POST", "volunteer", { action: "start_race", group: "5km" }), res);
+  await trackHandler(makeReq("POST", "admin", { action: "start_race", group: "5km" }), res);
   assert.strictEqual(res._out.statusCode, 409);
 
-  // 10. Volunteer cannot reset_race (403), Admin can reset_race (200)
+  // 10. Tracker cannot stop_race (403), Admin can stop_race (200) & reset_race (200)
+  res = makeRes();
+  await trackHandler(makeReq("POST", "tracker", { action: "stop_race", group: "5km" }), res);
+  assert.strictEqual(res._out.statusCode, 403);
+
+  res = makeRes();
+  await trackHandler(makeReq("POST", "admin", { action: "stop_race", group: "5km" }), res);
+  assert.strictEqual(res._out.statusCode, 200);
+  assert.ok(res._out.body.meta.stoppedAt["5km"]);
+
   res = makeRes();
   await trackHandler(makeReq("POST", "volunteer", { action: "reset_race", group: "5km" }), res);
   assert.strictEqual(res._out.statusCode, 403);

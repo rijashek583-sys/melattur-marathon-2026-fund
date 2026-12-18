@@ -88,27 +88,33 @@
   function updateStopwatchDisplay() {
     const now = Date.now();
     const s10 = trackMeta?.starts?.["10km"];
+    const e10 = trackMeta?.stoppedAt?.["10km"];
     const s5 = trackMeta?.starts?.["5km"];
+    const e5 = trackMeta?.stoppedAt?.["5km"];
 
     const el10 = document.getElementById("trackTimer10km");
     const el5 = document.getElementById("trackTimer5km");
-    if (el10) el10.textContent = s10 ? formatDurationMs(now - Date.parse(s10)) : "00:00:00";
-    if (el5) el5.textContent = s5 ? formatDurationMs(now - Date.parse(s5)) : "00:00:00";
+    if (el10) el10.textContent = s10 ? formatDurationMs((e10 ? Date.parse(e10) : now) - Date.parse(s10)) : "00:00:00";
+    if (el5) el5.textContent = s5 ? formatDurationMs((e5 ? Date.parse(e5) : now) - Date.parse(s5)) : "00:00:00";
 
     const b10 = document.getElementById("btnStart10km");
+    const st10 = document.getElementById("btnStop10km");
     const r10 = document.getElementById("btnReset10km");
     if (b10) {
-      b10.disabled = Boolean(s10) || isViewer();
-      b10.textContent = s10 ? "Running" : "Start";
+      b10.disabled = Boolean(s10) || !isAdmin();
+      b10.textContent = s10 ? (e10 ? "Stopped" : "Running") : "Start";
     }
+    if (st10) st10.hidden = !s10 || Boolean(e10) || !isAdmin();
     if (r10) r10.hidden = !s10 || !isAdmin();
 
     const b5 = document.getElementById("btnStart5km");
+    const st5 = document.getElementById("btnStop5km");
     const r5 = document.getElementById("btnReset5km");
     if (b5) {
-      b5.disabled = Boolean(s5) || isViewer();
-      b5.textContent = s5 ? "Running" : "Start";
+      b5.disabled = Boolean(s5) || !isAdmin();
+      b5.textContent = s5 ? (e5 ? "Stopped" : "Running") : "Start";
     }
+    if (st5) st5.hidden = !s5 || Boolean(e5) || !isAdmin();
     if (r5) r5.hidden = !s5 || !isAdmin();
   }
 
@@ -234,14 +240,26 @@
   }
 
   async function handleRaceStart(group) {
-    if (isViewer()) return;
-    const label = group === "10km" ? "10 KM (Open Run)" : "5 KM (Men, Women, Kids, Veterans)";
+    if (!isAdmin()) return;
+    const label = group === "10km" ? "10 KM (Open Run)" : "5 KM (Men, Women & Kids, Veterans)";
     if (!confirm(`Start live stopwatch for ${label} now?`)) return;
     try {
       await sendTrackRequest({ action: "start_race", group });
       app().showToast(`⏱ ${label} started!`);
     } catch (err) {
       app().showToast(err.message || "Could not start race timer");
+    }
+  }
+
+  async function handleRaceStop(group) {
+    if (!isAdmin()) return;
+    const label = group === "10km" ? "10 KM" : "5 KM";
+    if (!confirm(`Stop ${label} stopwatch now?`)) return;
+    try {
+      await sendTrackRequest({ action: "stop_race", group });
+      app().showToast(`⏹ ${label} timer stopped`);
+    } catch (err) {
+      app().showToast(err.message || "Could not stop timer");
     }
   }
 
@@ -615,7 +633,9 @@
       });
     }
     document.getElementById("btnStart10km")?.addEventListener("click", () => handleRaceStart("10km"));
+    document.getElementById("btnStop10km")?.addEventListener("click", () => handleRaceStop("10km"));
     document.getElementById("btnStart5km")?.addEventListener("click", () => handleRaceStart("5km"));
+    document.getElementById("btnStop5km")?.addEventListener("click", () => handleRaceStop("5km"));
     document.getElementById("btnReset10km")?.addEventListener("click", () => handleRaceReset("10km"));
     document.getElementById("btnReset5km")?.addEventListener("click", () => handleRaceReset("5km"));
     document.getElementById("btnResetAllTrack")?.addEventListener("click", handleFullReset);

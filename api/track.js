@@ -14,7 +14,7 @@ let memoryTrackMap = {};
 let memoryTrackRev = 1;
 
 function defaultMeta() {
-  return { starts: { "10km": null, "5km": null } };
+  return { starts: { "10km": null, "5km": null }, stoppedAt: { "10km": null, "5km": null } };
 }
 
 function parseHashResult(raw) {
@@ -149,16 +149,17 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true, rev, meta: defaultMeta(), records: {} });
     }
 
-    if (action === "start_race" || action === "reset_race") {
+    if (action === "start_race" || action === "stop_race" || action === "reset_race") {
       const group = String(body.group || "").trim();
       if (!["10km", "5km"].includes(group)) {
         return res.status(400).json({ ok: false, error: "group must be '10km' or '5km'" });
       }
-      if (action === "reset_race" && session.role !== "admin") {
-        return res.status(403).json({ ok: false, error: "Only admin can reset race timer" });
+      if (session.role !== "admin") {
+        return res.status(403).json({ ok: false, error: "Only admin can start, stop, or reset race timer" });
       }
       const meta = (await getOneRecord(META_FIELD)) || defaultMeta();
       if (!meta.starts) meta.starts = { "10km": null, "5km": null };
+      if (!meta.stoppedAt) meta.stoppedAt = { "10km": null, "5km": null };
       if (action === "start_race") {
         if (meta.starts[group]) {
           const rev = await getCurrentRev();
@@ -171,8 +172,15 @@ module.exports = async (req, res) => {
           });
         }
         meta.starts[group] = new Date().toISOString();
+        meta.stoppedAt[group] = null;
+      } else if (action === "stop_race") {
+        if (!meta.starts[group]) {
+          return res.status(400).json({ ok: false, error: `${group.toUpperCase()} race has not started yet` });
+        }
+        meta.stoppedAt[group] = meta.stoppedAt[group] || new Date().toISOString();
       } else {
         meta.starts[group] = null;
+        meta.stoppedAt[group] = null;
       }
       await saveOneRecord(META_FIELD, meta);
       const rev = await bumpRev();
