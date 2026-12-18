@@ -146,9 +146,7 @@
     const rankLabels = ["🥇 1", "🥈 2", "🥉 3", "#4", "#5", "#6", "#7", "#8", "#9", "#10"];
     grid.innerHTML = WINNER_CATEGORIES.map((cat) => {
       const top10 = (byCat[cat] || []).slice(0, 10);
-      const count = Math.max(3, top10.length);
-      const rows = Array.from({ length: Math.min(10, count) }, (_, i) => {
-        const label = rankLabels[i] || `#${i + 1}`;
+      const rows = rankLabels.map((label, i) => {
         const w = top10[i];
         if (!w) {
           return `<div style="display:flex;justify-content:space-between;font-size:0.78rem;color:#94A3B8;"><span>${label}</span><span>—</span></div>`;
