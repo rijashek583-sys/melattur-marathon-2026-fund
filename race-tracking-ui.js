@@ -143,17 +143,19 @@
   function renderWinnersPanel(byCat) {
     const grid = document.getElementById("trackWinnersGrid");
     if (!grid) return;
-    const medals = ["🥇 1st", "🥈 2nd", "🥉 3rd"];
+    const rankLabels = ["🥇 1", "🥈 2", "🥉 3", "#4", "#5", "#6", "#7", "#8", "#9", "#10"];
     grid.innerHTML = WINNER_CATEGORIES.map((cat) => {
-      const top3 = (byCat[cat] || []).slice(0, 3);
-      const rows = medals.map((mLabel, i) => {
-        const w = top3[i];
+      const top10 = (byCat[cat] || []).slice(0, 10);
+      const count = Math.max(3, top10.length);
+      const rows = Array.from({ length: Math.min(10, count) }, (_, i) => {
+        const label = rankLabels[i] || `#${i + 1}`;
+        const w = top10[i];
         if (!w) {
-          return `<div style="display:flex;justify-content:space-between;font-size:0.78rem;color:#94A3B8;"><span>${mLabel}</span><span>—</span></div>`;
+          return `<div style="display:flex;justify-content:space-between;font-size:0.78rem;color:#94A3B8;"><span>${label}</span><span>—</span></div>`;
         }
         return `
           <div style="display:flex;justify-content:space-between;gap:6px;font-size:0.78rem;align-items:center;">
-            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong>${mLabel}</strong> #${app().esc(w.runner.bibNumber)} ${app().esc(w.runner.name)}</span>
+            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong>${label}</strong> • #${app().esc(w.runner.bibNumber)} ${app().esc(w.runner.name)}</span>
             <strong style="font-variant-numeric:tabular-nums;color:#0F172A;white-space:nowrap;">${app().esc(w.timeLabel)}</strong>
           </div>
         `;
