@@ -53,7 +53,7 @@ function base64UrlDecode(str) {
   return Buffer.from(b64, "base64").toString("utf8");
 }
 
-function signToken(payload, ttlSeconds = 24 * 3600) {
+function signToken(payload, ttlSeconds = 7 * 24 * 3600) {
   const secrets = getRequiredSecrets();
   if (!secrets.ok) throw new Error(secrets.error);
   const body = {
@@ -98,8 +98,8 @@ function setSessionCookies(req, res, sessionToken) {
   const csrfToken = crypto.randomBytes(24).toString("hex");
   const secureFlag = isHttpsRequest(req) ? "; Secure" : "";
   res.setHeader("Set-Cookie", [
-    `${SESSION_COOKIE}=${encodeURIComponent(sessionToken)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${secureFlag}`,
-    `${CSRF_COOKIE}=${encodeURIComponent(csrfToken)}; SameSite=Strict; Path=/; Max-Age=86400${secureFlag}`,
+    `${SESSION_COOKIE}=${encodeURIComponent(sessionToken)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secureFlag}`,
+    `${CSRF_COOKIE}=${encodeURIComponent(csrfToken)}; SameSite=Lax; Path=/; Max-Age=604800${secureFlag}`,
   ]);
   return csrfToken;
 }
@@ -107,8 +107,8 @@ function setSessionCookies(req, res, sessionToken) {
 function clearSessionCookies(req, res) {
   const secureFlag = isHttpsRequest(req) ? "; Secure" : "";
   res.setHeader("Set-Cookie", [
-    `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secureFlag}`,
-    `${CSRF_COOKIE}=; SameSite=Strict; Path=/; Max-Age=0${secureFlag}`,
+    `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureFlag}`,
+    `${CSRF_COOKIE}=; SameSite=Lax; Path=/; Max-Age=0${secureFlag}`,
   ]);
 }
 
