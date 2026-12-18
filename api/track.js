@@ -150,37 +150,46 @@ module.exports = async (req, res) => {
     }
 
     if (action === "start_race" || action === "stop_race" || action === "reset_race") {
-      const group = String(body.group || "").trim();
-      if (!["10km", "5km"].includes(group)) {
-        return res.status(400).json({ ok: false, error: "group must be '10km' or '5km'" });
+      const group = String(body.group || "all").trim();
+      if (!["all", "10km", "5km"].includes(group)) {
+        return res.status(400).json({ ok: false, error: "group must be 'all', '10km', or '5km'" });
       }
       if (session.role !== "admin") {
         return res.status(403).json({ ok: false, error: "Only admin can start, stop, or reset race timer" });
       }
+      const targets = group === "all" ? ["10km", "5km"] : [group];
       const meta = (await getOneRecord(META_FIELD)) || defaultMeta();
       if (!meta.starts) meta.starts = { "10km": null, "5km": null };
       if (!meta.stoppedAt) meta.stoppedAt = { "10km": null, "5km": null };
       if (action === "start_race") {
-        if (meta.starts[group]) {
+        if (targets.some((g) => meta.starts[g])) {
           const rev = await getCurrentRev();
           return res.status(409).json({
             ok: false,
             duplicate: true,
             rev,
             meta,
-            error: `${group.toUpperCase()} race already started`,
+            error: "Race already started",
           });
         }
-        meta.starts[group] = new Date().toISOString();
-        meta.stoppedAt[group] = null;
+        const nowIso = new Date().toISOString();
+        targets.forEach((g) => {
+          meta.starts[g] = nowIso;
+          meta.stoppedAt[g] = null;
+        });
       } else if (action === "stop_race") {
-        if (!meta.starts[group]) {
-          return res.status(400).json({ ok: false, error: `${group.toUpperCase()} race has not started yet` });
+        if (targets.every((g) => !meta.starts[g])) {
+          return res.status(400).json({ ok: false, error: "Race has not started yet" });
         }
-        meta.stoppedAt[group] = meta.stoppedAt[group] || new Date().toISOString();
+        const nowIso = new Date().toISOString();
+        targets.forEach((g) => {
+          if (meta.starts[g] && !meta.stoppedAt[g]) meta.stoppedAt[g] = nowIso;
+        });
       } else {
-        meta.starts[group] = null;
-        meta.stoppedAt[group] = null;
+        targets.forEach((g) => {
+          meta.starts[g] = null;
+          meta.stoppedAt[g] = null;
+        });
       }
       await saveOneRecord(META_FIELD, meta);
       const rev = await bumpRev();

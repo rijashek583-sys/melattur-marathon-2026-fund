@@ -479,29 +479,16 @@
               </div>
             </div>
 
-            <!-- Compact Stopwatches -->
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px;">
-              <div style="padding:8px 10px;border:1px solid #bfdbfe;border-radius:8px;background:#EFF6FF;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <div>
-                  <div style="font-size:0.72rem;font-weight:700;color:#1D4ED8;">10 KM</div>
-                  <div id="trackTimer10km" style="font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;color:#0F172A;line-height:1.1;">00:00:00</div>
-                </div>
-                <div style="display:flex;gap:4px;align-items:center;">
-                  <button type="button" class="btn btn-primary btn-sm admin-only" id="btnStart10km">Start</button>
-                  <button type="button" class="btn btn-outline btn-sm admin-only" id="btnStop10km" hidden>Stop</button>
-                  <button type="button" class="btn btn-ghost btn-sm admin-only" id="btnReset10km" title="Reset 10 KM Timer" hidden>↺</button>
-                </div>
+            <!-- Single Shared Stopwatch (10 KM & 5 KM) -->
+            <div style="margin-top:8px;padding:10px 12px;border:1px solid #fed7aa;border-radius:8px;background:#FFF7ED;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:0.75rem;font-weight:700;color:#C2410C;">Race Stopwatch (10 KM &amp; 5 KM)</div>
+                <div id="trackTimerAll" style="font-size:1.45rem;font-weight:800;font-variant-numeric:tabular-nums;color:#0F172A;line-height:1.1;">00:00:00</div>
               </div>
-              <div style="padding:8px 10px;border:1px solid #fed7aa;border-radius:8px;background:#FFF7ED;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <div>
-                  <div style="font-size:0.72rem;font-weight:700;color:#C2410C;">5 KM (Men · Women &amp; Kids · Vet)</div>
-                  <div id="trackTimer5km" style="font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;color:#0F172A;line-height:1.1;">00:00:00</div>
-                </div>
-                <div style="display:flex;gap:4px;align-items:center;">
-                  <button type="button" class="btn btn-orange btn-sm admin-only" id="btnStart5km">Start</button>
-                  <button type="button" class="btn btn-outline btn-sm admin-only" id="btnStop5km" hidden>Stop</button>
-                  <button type="button" class="btn btn-ghost btn-sm admin-only" id="btnReset5km" title="Reset 5 KM Timer" hidden>↺</button>
-                </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button type="button" class="btn btn-orange btn-sm admin-only" id="btnStartAll">Start Race</button>
+                <button type="button" class="btn btn-outline btn-sm admin-only" id="btnStopAll" hidden>Stop</button>
+                <button type="button" class="btn btn-ghost btn-sm admin-only" id="btnResetAllTimer" title="Reset Timer" hidden>↺</button>
               </div>
             </div>
 
