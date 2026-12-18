@@ -159,6 +159,23 @@
       color: #991B1B;
       line-height: 1.6;
     }
+    .filter-card {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .filter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #0F172A;
+      margin-bottom: 8px;
+    }
     .status-msg {
       margin-top: 12px;
       padding: 10px 12px;
@@ -306,6 +323,9 @@
           waGroupBtn: "💬 Official WhatsApp ഗ്രൂപ്പിൽ ചേരുക",
           downloadBtn: "Runner Pass ഡൗൺലോഡ് ചെയ്യുക (PNG)",
           downloading: "തയ്യാറാക്കുന്നു...",
+          multiFound: "BIB-കൾ കണ്ടെത്തി — പേര് ടൈപ്പ് ചെയ്ത് തിരയുക:",
+          nameSearchPh: "പേര് അല്ലെങ്കിൽ BIB നമ്പർ ടൈപ്പ് ചെയ്യുക...",
+          noNameMatch: "ഈ പേരിൽ BIB കണ്ടെത്തിയില്ല.",
           helpHtml: 'വിവരങ്ങൾ കണ്ടെത്താൻ സാധിക്കുന്നില്ലെങ്കിൽ ഹെൽപ്പ്‌ഡെസ്ക്കുമായി ബന്ധപ്പെടുക: <a href="https://wa.me/919400319583" target="_blank" rel="noopener">+91 94003 19583</a> • <a href="https://wa.me/919656994927" target="_blank" rel="noopener">+91 96569 94927</a>',
         },
         en: {
@@ -328,12 +348,16 @@
           waGroupBtn: "💬 Join Official WhatsApp Community",
           downloadBtn: "Download Runner Pass (PNG)",
           downloading: "Generating...",
+          multiFound: "BIBs found — filter by name:",
+          nameSearchPh: "Type runner name or BIB number...",
+          noNameMatch: "No matching runner name found.",
           helpHtml: 'Need help finding your BIB? Contact Helpdesk: <a href="https://wa.me/919400319583" target="_blank" rel="noopener">+91 94003 19583</a> • <a href="https://wa.me/919656994927" target="_blank" rel="noopener">+91 96569 94927</a>',
         },
       };
 
       let lang = "ml";
       let lastData = null;
+      let nameFilter = "";
 
       function esc(s) {
         return String(s ?? "")
@@ -369,41 +393,108 @@
       function renderResults(data) {
         const t = I18N[lang];
         const box = document.getElementById("resultsBox");
-        const runners = data?.runners || [];
-        if (runners.length === 0) {
+        const allRunners = data?.runners || [];
+        if (allRunners.length === 0) {
           box.innerHTML = "";
           return;
         }
-        box.innerHTML = runners.map((r, idx) => `
-          <div class="runner-card">
-            <div class="bib-hero">
-              <div>
-                <div class="bib-label">${esc(t.bibLbl)}</div>
-                <div class="bib-num">${esc(r.bibNumber)}</div>
-              </div>
-              <span class="cat-pill">${esc(r.category || "—")}</span>
+        const q = nameFilter.trim().toLowerCase();
+        const filtered = allRunners
+          .map((r, idx) => ({ r, idx }))
+          .filter(({ r }) => !q || String(r.name || "").toLowerCase().includes(q) || String(r.bibNumber || "").toLowerCase().includes(q));
+
+        const filterHtml = allRunners.length > 1 ? `
+          <div class="filter-card">
+            <div class="filter-head">
+              <span>${allRunners.length} ${esc(t.multiFound)}</span>
+              <span>${filtered.length} / ${allRunners.length}</span>
             </div>
-            <div class="grid">
-              <div>
-                <div class="field-lbl">${esc(t.nameLbl)}</div>
-                <div class="field-val">${esc(r.name)}</div>
-              </div>
-              <div>
-                <div class="field-lbl">${esc(t.jerseyLbl)}</div>
-                <div class="field-val">${esc(r.jerseySize || "—")}</div>
-              </div>
-              ${r.team ? `
-              <div style="grid-column:1/-1;">
-                <div class="field-lbl">${esc(t.teamLbl)}</div>
-                <div class="field-val">${esc(r.team)}</div>
-              </div>` : ""}
-            </div>
-            <div class="event-box">${t.eventHtml}</div>
-            <div class="bib-warn-box">${t.bibWarnHtml}</div>
-            <button type="button" class="btn btn-dark" data-dl-idx="${idx}">${esc(t.downloadBtn)}</button>
-            <a href="https://chat.whatsapp.com/DE8uJGPMJurBzTUzJvx7IW" target="_blank" rel="noopener" class="btn btn-wa">${esc(t.waGroupBtn)}</a>
+            <input type="search" id="nameFilterInput" class="input" placeholder="${esc(t.nameSearchPh)}" value="${esc(nameFilter)}" autocomplete="off" />
           </div>
-        `).join("");
+        ` : "";
+
+        const cardsHtml = filtered.length
+          ? filtered.map(({ r, idx }) => `
+            <div class="runner-card">
+              <div class="bib-hero">
+                <div>
+                  <div class="bib-label">${esc(t.bibLbl)}</div>
+                  <div class="bib-num">${esc(r.bibNumber)}</div>
+                </div>
+                <span class="cat-pill">${esc(r.category || "—")}</span>
+              </div>
+              <div class="grid">
+                <div>
+                  <div class="field-lbl">${esc(t.nameLbl)}</div>
+                  <div class="field-val">${esc(r.name)}</div>
+                </div>
+                <div>
+                  <div class="field-lbl">${esc(t.jerseyLbl)}</div>
+                  <div class="field-val">${esc(r.jerseySize || "—")}</div>
+                </div>
+                ${r.team ? `
+                <div style="grid-column:1/-1;">
+                  <div class="field-lbl">${esc(t.teamLbl)}</div>
+                  <div class="field-val">${esc(r.team)}</div>
+                </div>` : ""}
+              </div>
+              <div class="event-box">${t.eventHtml}</div>
+              <div class="bib-warn-box">${t.bibWarnHtml}</div>
+              <button type="button" class="btn btn-dark" data-dl-idx="${idx}">${esc(t.downloadBtn)}</button>
+              <a href="https://chat.whatsapp.com/DE8uJGPMJurBzTUzJvx7IW" target="_blank" rel="noopener" class="btn btn-wa">${esc(t.waGroupBtn)}</a>
+            </div>
+          `).join("")
+          : `<div class="status-msg status-err">${esc(t.noNameMatch)}</div>`;
+
+        box.innerHTML = filterHtml + `<div id="cardsListBox">${cardsHtml}</div>`;
+
+        const nfInput = document.getElementById("nameFilterInput");
+        if (nfInput) {
+          nfInput.addEventListener("input", () => {
+            nameFilter = nfInput.value;
+            const curQ = nameFilter.trim().toLowerCase();
+            const curFiltered = allRunners
+              .map((r, idx) => ({ r, idx }))
+              .filter(({ r }) => !curQ || String(r.name || "").toLowerCase().includes(curQ) || String(r.bibNumber || "").toLowerCase().includes(curQ));
+            const listEl = document.getElementById("cardsListBox");
+            const countEl = nfInput.parentElement?.querySelector(".filter-head span:last-child");
+            if (countEl) countEl.textContent = `${curFiltered.length} / ${allRunners.length}`;
+            if (listEl) {
+              listEl.innerHTML = curFiltered.length
+                ? curFiltered.map(({ r, idx }) => `
+                  <div class="runner-card">
+                    <div class="bib-hero">
+                      <div>
+                        <div class="bib-label">${esc(t.bibLbl)}</div>
+                        <div class="bib-num">${esc(r.bibNumber)}</div>
+                      </div>
+                      <span class="cat-pill">${esc(r.category || "—")}</span>
+                    </div>
+                    <div class="grid">
+                      <div>
+                        <div class="field-lbl">${esc(t.nameLbl)}</div>
+                        <div class="field-val">${esc(r.name)}</div>
+                      </div>
+                      <div>
+                        <div class="field-lbl">${esc(t.jerseyLbl)}</div>
+                        <div class="field-val">${esc(r.jerseySize || "—")}</div>
+                      </div>
+                      ${r.team ? `
+                      <div style="grid-column:1/-1;">
+                        <div class="field-lbl">${esc(t.teamLbl)}</div>
+                        <div class="field-val">${esc(r.team)}</div>
+                      </div>` : ""}
+                    </div>
+                    <div class="event-box">${t.eventHtml}</div>
+                    <div class="bib-warn-box">${t.bibWarnHtml}</div>
+                    <button type="button" class="btn btn-dark" data-dl-idx="${idx}">${esc(t.downloadBtn)}</button>
+                    <a href="https://chat.whatsapp.com/DE8uJGPMJurBzTUzJvx7IW" target="_blank" rel="noopener" class="btn btn-wa">${esc(t.waGroupBtn)}</a>
+                  </div>
+                `).join("")
+                : `<div class="status-msg status-err">${esc(t.noNameMatch)}</div>`;
+            }
+          });
+        }
       }
 
       document.getElementById("btnLangToggle").addEventListener("click", () => {
@@ -434,6 +525,7 @@
             return;
           }
           lastData = data;
+          nameFilter = "";
           renderResults(data);
         } catch {
           showError(t.netErr);
