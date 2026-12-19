@@ -374,6 +374,7 @@
                   <button type="button" class="export-item" data-race-export="jersey">Jersey Size Requirements (.xlsx)</button>
                   <button type="button" class="export-item" data-race-export="wa-pending">WhatsApp Pending (.xlsx)</button>
                   <button type="button" class="export-item" data-race-export="dist-pending">Distribution Pending (.xlsx)</button>
+                  <button type="button" class="export-item" data-race-export="tomorrow-pickup">Tomorrow Pickup List (.xlsx)</button>
                   <button type="button" class="export-item" data-race-export="completed">Completed Runners (.xlsx)</button>
                   <button type="button" class="export-item admin-only" data-race-backup="download">Backup Race DB (.json)</button>
                   <button type="button" class="export-item admin-only" data-race-backup="restore">Restore Race Backup (.json)</button>
@@ -404,6 +405,7 @@
                 <option value="flagged">Flagged / Warnings</option>
                 <option value="complete">Completed</option>
                 <option value="pending">Pending</option>
+                <option value="tomorrow-pickup">Tomorrow Pickup</option>
               </select>
               <select id="dirSortFilter" class="select">
                 <option value="default">Sort: Default</option>
@@ -443,6 +445,7 @@
                     <th class="ctr">Food</th>
                     <th class="ctr">Medal</th>
                     <th class="ctr">Cert</th>
+                    <th class="ctr">Tomorrow</th>
                     <th class="admin-or-volunteer">Actions</th>
                   </tr>
                 </thead>

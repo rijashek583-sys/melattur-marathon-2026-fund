@@ -116,6 +116,7 @@
       else if (st === "wa-failed") matchSt = isWaFailed;
       else if (st === "complete") matchSt = comp.isComplete;
       else if (st === "pending") matchSt = !comp.isComplete;
+      else if (st === "tomorrow-pickup") matchSt = r.distribution?.tomorrowPickup?.status === "done";
       return matchQ && matchCat && matchJer && matchTeam && matchSt;
     });
 
@@ -168,6 +169,7 @@
     // Compact Summary Counters
     const apiSentCount = runners.filter((r) => (r.whatsappAttempts || []).some((a) => a.method === "cloud_api")).length;
     const wa2SentCount = runners.filter((r) => r.distribution?.whatsapp2Sent?.status === "done" || r.whatsappTemplates?.bib_kit_collection_2026?.status === "sent").length;
+    const tomorrowCount = runners.filter((r) => r.distribution?.tomorrowPickup?.status === "done").length;
     document.getElementById("dirCompactStats").innerHTML = `
       <div class="cstat"><span>Total</span><strong>${o.totalRunners}</strong></div>
       <div class="cstat"><span>BIB Assigned</span><strong>${o.bibAssigned ?? runners.filter((r) => r.bibNumber).length}</strong></div>
@@ -179,6 +181,7 @@
       <div class="cstat done"><span>Food</span><strong>${o.foodDistributed}</strong></div>
       <div class="cstat done"><span>Medal</span><strong>${o.medalsDistributed}</strong></div>
       <div class="cstat done"><span>Certificate</span><strong>${o.certificatesDistributed}</strong></div>
+      <div class="cstat pending"><span>Tomorrow</span><strong>${tomorrowCount}</strong></div>
     `;
 
     // Populate Filter Dropdowns
@@ -305,6 +308,7 @@
             <td class="ctr">${renderCheckCell(r, "food", readOnlyViewer)}</td>
             <td class="ctr">${renderCheckCell(r, "medal", readOnlyViewer)}</td>
             <td class="ctr">${renderCheckCell(r, "certificate", readOnlyViewer)}</td>
+            <td class="ctr">${renderCheckCell(r, "tomorrowPickup", readOnlyViewer)}</td>
             <td class="admin-or-volunteer">
               <div style="display:flex;gap:4px;">
                 <button type="button" class="btn btn-orange btn-sm" data-pass-runner="${r.id}" ${!r.bibNumber ? "disabled title='Assign BIB first'" : "title='Preview / Send Digital Runner Pass'"}>Pass</button>
@@ -316,7 +320,7 @@
         `;
           })
           .join("")
-      : `<tr><td colspan="12" style="text-align:center;padding:24px;" class="muted">No runners found. Click "Upload Excel" or "+ Add Runner" to get started.</td></tr>`;
+      : `<tr><td colspan="13" style="text-align:center;padding:24px;" class="muted">No runners found. Click "Upload Excel" or "+ Add Runner" to get started.</td></tr>`;
 
     const KIT_LABELS = [
       ...(isStrippedRole() ? [] : [["whatsappSent", "WA Sent"], ["whatsapp2Sent", "WA 2 Sent"]]),
@@ -325,6 +329,7 @@
       ["food", "Food"],
       ["medal", "Medal"],
       ["certificate", "Certificate"],
+      ["tomorrowPickup", "Tomorrow Pickup"],
     ];
 
     document.getElementById("dirMobileList").innerHTML = slice.length
@@ -1368,9 +1373,10 @@
     if (kind === "category") list.sort((a, b) => String(a.category).localeCompare(String(b.category)));
     else if (kind === "wa-pending") list = list.filter((r) => r.distribution?.whatsappSent?.status !== "done");
     else if (kind === "dist-pending") list = list.filter((r) => !R.computeRunnerCompletion(r).isComplete);
+    else if (kind === "tomorrow-pickup") list = list.filter((r) => r.distribution?.tomorrowPickup?.status === "done");
     else if (kind === "completed") list = list.filter((r) => R.computeRunnerCompletion(r).isComplete);
 
-    const headers = ["BIB", "Name", "Mobile", "DOB", "Gender", "Category", "Jersey Size", "Team", "Ticket ID", "WhatsApp", "BIB Collected", "Jersey", "Food", "Medal", "Certificate"];
+    const headers = ["BIB", "Name", "Mobile", "DOB", "Gender", "Category", "Jersey Size", "Team", "Ticket ID", "WhatsApp", "BIB Collected", "Jersey", "Food", "Medal", "Certificate", "Tomorrow Pickup"];
     const rows = [
       headers,
       ...list.map((r) => {
@@ -1380,7 +1386,7 @@
           r.category || "", r.jerseySize || "", r.team || "", r.ticketId || "",
           d.whatsappSent?.status || "pending", d.physicalBib?.status || "pending",
           d.jersey?.status || "pending", d.food?.status || "pending",
-          d.medal?.status || "pending", d.certificate?.status || "pending",
+          d.medal?.status || "pending", d.certificate?.status || "pending", d.tomorrowPickup?.status || "pending",
         ].map((c) => R.escapeCsvFormula(c));
       }),
     ];
